@@ -6,7 +6,7 @@ tap(){ # tap the first thing whose text or description contains $1
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml /tmp/u.xml >/dev/null
   python3 - "$1" <<'PY' > /tmp/xy
 import re,sys
-for n in re.findall(r'<node [^>]*>', open('/tmp/u.xml', encoding='utf8').read()):
+for n in sorted(re.findall(r'<node [^>]*>', open('/tmp/u.xml', encoding='utf8').read()), key=lambda n: 'EditText' not in n):
     if f'text="{sys.argv[1]}' in n or f'content-desc="{sys.argv[1]}' in n:
         a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
@@ -28,7 +28,7 @@ tap "Marks"; shot 06-marks; tap "Operating Systems"; shot 07-course; tap "Presen
 adb shell am start -n $P/.MainActivity; sleep 1; tap "Money"; shot 09-money; tap "Rahim"; shot 10-person; adb shell input keyevent 4; sleep 1
 tap "More"; shot 11-more; tap "Semester setup"; shot 12-semester; adb shell input keyevent 4; sleep 1
 tap "Missed a class today"; shot 13-evening; adb shell input keyevent 4; sleep 1
-tap "Put the board"; shot 14-pin 3; tap "Add automatically"; tap "Add to home screen"; sleep 2
+tap "Put the board"; shot 14-pin 6; tap "Add automatically"; tap "Add to home screen"; sleep 2
 adb shell input keyevent 3; shot 15-board 4
 tap "Mark done: Prepare"; shot 16-board-done 4
 adb shell am start -n $P/.MainActivity; sleep 1; tap "More"; tap "Phone setup"; shot 17-setup; adb shell input swipe 500 1800 500 400; sleep 1
