@@ -145,6 +145,12 @@ object Store {
         change(id) { it.copy(due = to, delays = it.delays + Delay(LocalDateTime.now(), it.due, to, reason, note), snooze = null, since = LocalDateTime.now()) }
     }
     fun remove(id: Int, note: String) = change(id) { it.copy(state = Task.REMOVED, closedAt = LocalDateTime.now(), closeNote = note, snooze = null) }
+    /** Deleted bounties go to History, where they can be put back or erased. */
+    fun delete(ids: Set<Int>) {
+        update { d -> d.copy(tasks = d.tasks.map { if (it.id in ids) it.copy(state = Task.REMOVED, closedAt = LocalDateTime.now(), closeNote = "Deleted", snooze = null, markPending = false) else it }, ringing = d.ringing - ids) }
+        ids.forEach { Reminders.cancel(app, it) }
+    }
+    fun erase(ids: Set<Int>) = update { d -> d.copy(tasks = d.tasks.filter { it.id !in ids || it.state == Task.OPEN }) }
     fun reopen(id: Int) = change(id) { it.copy(state = Task.OPEN, closedAt = null, closeNote = "", since = LocalDateTime.now(), markPending = false) }
     fun snooze(id: Int) = change(id) { it.copy(snooze = LocalDateTime.now().plusHours(1).withNano(0)) }
     private fun change(id: Int, f: (Task) -> Task) {
@@ -155,7 +161,7 @@ object Store {
 
     fun addTodo(name: String) = update { it.copy(nextId = it.nextId + 1, todos = it.todos + Todo(it.nextId, name)) }
     fun toggleTodo(id: Int) = update { d -> d.copy(todos = d.todos.map { if (it.id == id) it.copy(doneAt = if (it.doneAt == null) LocalDateTime.now() else null) else it }) }
-    fun deleteTodo(id: Int) = update { d -> d.copy(todos = d.todos.filter { it.id != id }) }
+    fun deleteTodos(ids: Set<Int>) = update { d -> d.copy(todos = d.todos.filter { it.id !in ids }) }
     fun course(id: Int, f: (Course) -> Course) = update { d -> d.copy(courses = d.courses.map { if (it.id == id) f(it) else it }) }
 
     fun addMoney(name: String, date: LocalDate, poisha: Long, note: String) = update { d ->
@@ -164,6 +170,7 @@ object Store {
         d.copy(nextId = d.nextId + 1, people = if (known) d.people.map { if (Rules.personKey(it.name) == key) it.copy(entries = it.entries + e) else it }
             else d.people + Person(name.trim().replace(Regex("\\s+"), " "), listOf(e)))
     }
+    fun deletePeople(names: Set<String>) = update { d -> d.copy(people = d.people.filter { it.name !in names }) }
     fun deleteMoney(entryId: Int) = update { d -> d.copy(people = d.people.map { p -> p.copy(entries = p.entries.filter { it.id != entryId }) }.filter { it.entries.isNotEmpty() }) }
 
     // ---- backup ----

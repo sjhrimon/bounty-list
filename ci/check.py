@@ -17,6 +17,19 @@ if step == 'missed': ok(str(D.date.today()) in c['CSE323']['missed'] and d.get('
 if step == 'restored':
     b = json.load(open('/tmp/before.json')); s = lambda x: {k: v for k, v in x.items() if k not in ('lastLook', 'lastBackup', 'ringing')}
     ok('Buy a gift' in todo and s(b) == s(d), 'same as before the backup')
+st = lambda n: t.get(n, {}).get('state')
+if step == 'delete-cancelled': ok(st('Thesis draft') == 'OPEN', 'Cancel keeps it')
+if step == 'one-deleted': ok(st('Thesis draft') == 'REMOVED' and st('OS lab report') == 'OPEN')
+if step == 'day-kept': ok(st('OS lab report') == 'OPEN' and st('AI quiz') == 'OPEN', 'Cancel keeps the day')
+if step == 'day-cleared': ok(st('OS lab report') == st('AI quiz') == 'REMOVED' and st('OS final') == st('Pay hall fee') == 'OPEN', 'other days stay')
+if step == 'finished-cleared': ok(todo and not any(x.get('doneAt') for x in todo.values()))
+if step == 'todos-kept': ok(len(todo) > 0, 'Cancel keeps them')
+if step == 'todos-cleared': ok(not todo)
+if step == 'person-deleted': ok([p['name'] for p in d['people']] == ['Rahim'])
+if step == 'entry-deleted': ok(sum(e['poisha'] for e in rahim()[0]['entries']) == 50000 and len(rahim()[0]['entries']) == 3)
+if step == 'put-back': ok(st('Thesis draft') == 'OPEN')
+if step == 'erased': ok('OS lab report' not in t and 'AI quiz' in t)
+if step == 'history-cleared': ok(all(x['state'] == 'OPEN' for x in d['tasks']) and st('OS final') == 'OPEN')
 if step == 'board-done': ok(t['Prepare AI presentation']['state'] == 'DONE')
 if step == 'test-gone': ok('Test alarm' not in t, 'the test leaves nothing behind')
 if step == 'soon':

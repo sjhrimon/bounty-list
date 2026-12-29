@@ -49,6 +49,7 @@ object Nav {
     /** Changes each time the app is opened, so dates are never stale. */
     var opened by mutableIntStateOf(0)
     var notify by mutableStateOf(true)
+    var confirm by mutableStateOf<Confirm?>(null)
     var addTodo by mutableStateOf(false)
     /** The time shown on screen. Moves every minute while the app is open, and on refresh. */
     var now by mutableStateOf(java.time.LocalDateTime.now())
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
                 val secret = top is Scr.CourseMarks || top is Scr.PersonView || top is Scr.MoneyAdd || top is Scr.Backup || (top == null && Nav.tab in 2..3)
                 CompositionLocalProvider(LocalSec provides sec) {
                     if (secret && Store.data.lock && !unlocked) Locked(sec) else if (top == null) Tabs(sec) else key(top, Nav.opened) { Show(top) }
+                    ConfirmPopup()
                 }
             }
         }
@@ -100,7 +102,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() { clock.removeCallbacks(tick); super.onPause() }
     override fun onDestroy() { if (isFinishing) Auth.ask = null; super.onDestroy() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); route(i) }
-    override fun onStop() { super.onStop(); unlocked = false }
+    override fun onStop() { super.onStop(); unlocked = false; Nav.confirm = null }
 
     private fun route(i: Intent) {
         val id = i.getIntExtra("id", 0)
@@ -110,7 +112,7 @@ class MainActivity : ComponentActivity() {
             else -> return
         }
         val todo = i.getStringExtra("open") == "todo"
-        Nav.stack.clear(); Nav.tab = if (todo) 1 else 0; Nav.addTodo = todo; if (to != null) Nav.go(to)
+        Nav.stack.clear(); Nav.confirm = null; Nav.tab = if (todo) 1 else 0; Nav.addTodo = todo; if (to != null) Nav.go(to)
         i.removeExtra("open")
     }
 

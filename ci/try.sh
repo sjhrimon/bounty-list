@@ -66,6 +66,13 @@ echo "--- backup and restore"
 tap "Backup"; tap "Save a backup"; sleep 3; tap "SAVE"; sleep 3; shot 32-backup 1; has "Saved."; back
 adb shell run-as $P cat files/data.json > /tmp/before.json
 tap "To-do" x; tap "Delete: Buy a gift"; tap "Delete" x; tap "More" x; tap "Backup"; tap "Restore from a backup"; sleep 3; shot 33-pick 1; tap "bounty-list-backup"; sleep 2; tap "Restore" x; sleep 1; shot 34-restored; see restored; back
+echo "--- delete, always with a popup"
+adb shell am force-stop $P; start; [ "$(date -d '+2 days' +%m)" = "$(date +%m)" ] || tap "Next month"
+tap "$D2,"; tap "Delete: Thesis draft"; shot 35-ask-delete 1; tap "Cancel" x; see delete-cancelled; tap "Delete: Thesis draft"; tap "Delete" x; see one-deleted
+tap "Clear this day"; shot 36-ask-day 1; tap "Cancel" x; see day-kept; tap "Clear this day"; tap "Delete all" x; shot 36-day-cleared 1; see day-cleared
+tap "To-do" x; tap "Refresh"; shot 37-todo 1; tap "Clear finished"; tap "Delete" x; see finished-cleared; tap "Clear all"; shot 37-ask-all 1; tap "Cancel" x; see todos-kept; tap "Clear all"; tap "Delete all" x; see todos-cleared
+tap "Money" x; tap "Refresh"; shot 38-money 1; tap "Delete: Karim"; shot 38-ask-person 1; tap "Delete" x; see person-deleted; tap "Rahim"; tap "Delete: Cash"; tap "Delete" x; shot 38-person 1; see entry-deleted; back
+tap "More" x; tap "History"; shot 39-history 1; tap "Thesis draft"; tap "Put it back"; see put-back; tap "Delete: OS lab report"; tap "Delete" x; see erased; tap "Clear history"; tap "Delete all" x; see history-cleared; back
 echo "--- home screen board"
 adb shell am force-stop $P; start; tap "More" x; tap "Board" x; sleep 5; tap "Add automatically"; find1 "Add to home screen" && tap "Add to home screen"; sleep 2; adb shell input keyevent 3; shot 40-board 5
 tap "Refresh"; sleep 2; tap "Mark done: Prepare"; shot 41-board-done 4; see board-done

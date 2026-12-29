@@ -132,6 +132,27 @@ fun Modifier.washi(accent: Color) = drawBehind {
     }
 }
 
+/** Small bin. Whatever it deletes is always confirmed first. */
+@Composable fun Bin(label: String, color: Color, modifier: Modifier = Modifier, click: () -> Unit) =
+    Box(modifier.size(40.dp, 44.dp).clickable(role = Role.Button, onClick = click).semantics { contentDescription = "Delete: $label" }, Alignment.Center) {
+        Canvas(Modifier.size(17.dp, 20.dp)) {
+            val u = density; val w = this.size.width; val h = this.size.height; val s = 1.9f * u
+            drawLine(color, Offset(0f, 4 * u), Offset(w, 4 * u), s, StrokeCap.Round); drawLine(color, Offset(w * .33f, u), Offset(w * .67f, u), s, StrokeCap.Round)
+            drawPath(Path().apply { moveTo(2 * u, 4 * u); lineTo(3.2f * u, h - u); lineTo(w - 3.2f * u, h - u); lineTo(w - 2 * u, 4 * u) }, color, style = Stroke(s, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            listOf(.4f, .6f).forEach { drawLine(color, Offset(w * it, 8 * u), Offset(w * it, h - 5 * u), 1.4f * u, StrokeCap.Round) }
+        }
+    }
+
+/** One popup for every delete, so nothing disappears by accident. */
+class Confirm(val title: String, val text: String, val yes: String, val action: () -> Unit)
+fun names(l: List<String>) = l.take(5).joinToString(", ") + (if (l.size > 5) " and ${l.size - 5} more" else "")
+fun askDelete(title: String, text: String, yes: String = "Delete", action: () -> Unit) { Nav.confirm = Confirm(title, text, yes, action) }
+@Composable fun ConfirmPopup() { Nav.confirm?.let { c -> Ask(c.title, c.text, c.yes, close = { Nav.confirm = null }) { Nav.confirm = null; c.action() } } }
+
+@Composable fun Refresh() { val ctx = androidx.compose.ui.platform.LocalContext.current
+    RefreshBtn { Reminders.wake(ctx); Nav.now = java.time.LocalDateTime.now(); Nav.notify = Reminders.allowed(ctx); android.widget.Toast.makeText(ctx, "Up to date", android.widget.Toast.LENGTH_SHORT).show() }
+}
+
 /** Section heading that scrolls with the page; the koi shows above it. */
 @Composable fun Heading(title: String, sub: String, right: @Composable () -> Unit = {}) =
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 92.dp, bottom = 14.dp), Arrangement.SpaceBetween, Alignment.Bottom) { Plate(title, sub, modifier = Modifier.weight(1f, false)); Spacer(Modifier.width(10.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { right() } }

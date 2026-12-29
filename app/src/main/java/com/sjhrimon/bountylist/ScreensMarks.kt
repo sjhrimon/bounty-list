@@ -35,7 +35,7 @@ fun need(c: Course, goal: Double): Pair<String, String> {
 @Composable fun AcademicTab() {
     val d = Store.data; val cs = d.semesterCourses; val sgpa = d.sgpa()
     Section(Sec.Academic, 11.dp) {
-        Heading("Academic", d.semesters.firstOrNull { it.id == d.activeSemester }?.name ?: "Start here") { if (cs.isNotEmpty()) Btn("Routine", Indigo, White, h = 58.dp, border = Slip) { Nav.go(Scr.Routine) } }
+        Heading("Academic", d.semesters.firstOrNull { it.id == d.activeSemester }?.name ?: "Start here") { if (cs.isNotEmpty()) { Refresh(); Btn("Routine", Indigo, White, h = 58.dp, border = Slip) { Nav.go(Scr.Routine) } } }
         if (d.activeSemester == null) {
             var name by remember { mutableStateOf("") }
             Card(bg = Paper) {

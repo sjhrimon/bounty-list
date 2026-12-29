@@ -33,7 +33,7 @@ private fun balance(b: Long) = when { b > 0 -> "owes me ${Rules.taka(b)}"; b < 0
 @Composable fun MoneyTab() {
     val p = Store.data.people
     Section(Sec.Money, 10.dp) {
-        Heading("Money", "Account book") { RoundAdd("Add money entry") { Nav.go(Scr.MoneyAdd()) } }
+        Heading("Money", "Account book") { Refresh(); RoundAdd("Add money entry") { Nav.go(Scr.MoneyAdd()) } }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(Triple("They owe me", p.filter { it.balance > 0 }.sumOf { it.balance }, true), Triple("I owe", p.filter { it.balance < 0 }.sumOf { it.balance }, false)).forEach { (n, v, gold) ->
                 Column(Modifier.weight(1f).height(110.dp).koban(gold), Arrangement.Center, Alignment.CenterHorizontally) { val t = Rules.taka(v); T(n, 14, 900, if (gold) Ink else White); Title(t, if (t.length > 11) 13 else if (t.length > 8) 17 else 22, if (gold) Ink else White) }
@@ -41,31 +41,35 @@ private fun balance(b: Long) = when { b > 0 -> "owes me ${Rules.taka(b)}"; b < 0
         }
         if (p.isEmpty()) Column(Modifier.fillMaxWidth().bookPage().padding(38.dp, 14.dp, 16.dp, 14.dp)) { T("No entries yet", 18, 900); T("Tap + to write who owes whom. Each person gets one page.", 15, 500) }
         p.sortedByDescending { Math.abs(it.balance) }.forEach { x ->
-            Column(Modifier.fillMaxWidth().bookPage().clickable { Nav.go(Scr.PersonView(x.name)) }.padding(38.dp, 10.dp, 16.dp, 8.dp)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(x.name, 18, 900, modifier = Modifier.weight(1f).padding(end = 8.dp)); T(balance(x.balance), 15, 900, if (x.balance < 0) RedText else Ink) }
+            Column(Modifier.fillMaxWidth().bookPage().clickable { Nav.go(Scr.PersonView(x.name)) }.padding(38.dp, 10.dp, 10.dp, 8.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(x.name, 18, 900, modifier = Modifier.weight(1f).padding(end = 8.dp)); T(balance(x.balance), 15, 900, if (x.balance < 0) RedText else Ink); Bin(x.name, WoodText) { askDeletePerson(x) } }
                 x.entries.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id }).take(3).forEach { e -> Box(Modifier.fillMaxWidth().height(1.5.dp).background(Color(0xFFC9A98A))); EntryRow(e) }
                 if (x.entries.size > 3) T("${x.entries.size - 3} more. Tap to see all.", 13, 700, WoodText)
             }
         }
+        if (p.size > 1) Btn("Clear everything in Money", Washi, RedText, Modifier.fillMaxWidth(), 50.dp, 15, RedText) { askDelete("Clear the account book?", "This deletes ${names(p.map { it.name })} and every entry. This can't be undone.", "Delete all") { Store.deletePeople(p.map { it.name }.toSet()) } }
     }
 }
-@Composable private fun EntryRow(e: Entry, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+private fun askDeletePerson(p: Person, then: () -> Unit = {}) = askDelete("Delete ${p.name}?", "The whole page goes: ${if (p.entries.size == 1) "1 entry" else "${p.entries.size} entries"}, ${balance(p.balance)}. This can't be undone.") { Store.deletePeople(setOf(p.name)); then() }
+
+@Composable private fun EntryRow(e: Entry, modifier: Modifier = Modifier, bin: (() -> Unit)? = null) = Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     Column(Modifier.weight(1f).padding(end = 8.dp)) { T(e.note, 15, 700, max = 2); T(dayText(e.date), 12, 700, WoodText) }
     T((if (e.poisha > 0) "+" else "-") + Rules.taka(e.poisha).drop(3), 16, 900, if (e.poisha > 0) Ink else RedText)
+    if (bin != null) Bin(e.note, WoodText, click = bin)
 }
 
 @Composable fun PersonScreen(name: String) {
-    val p = Store.data.people.firstOrNull { it.name == name }; var del by remember { mutableStateOf<Entry?>(null) }
+    val p = Store.data.people.firstOrNull { it.name == name }
     if (p == null) { LaunchedEffect(Unit) { Nav.back() }; return }
     Page(p.name, { Nav.back() }, { Btn("Add entry", modifier = Modifier.fillMaxWidth()) { Nav.go(Scr.MoneyAdd(p.name)) } }) {
         Title(balance(p.balance).replaceFirstChar { it.uppercase() }, 22)
         Card { p.entries.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id }).forEach { e ->
-            EntryRow(e, Modifier.clickable { del = e })
+            EntryRow(e) { askDelete("Delete this entry?", "${e.note}, ${Rules.taka(e.poisha)}, ${dayText(e.date)}. This can't be undone.") { Store.deleteMoney(e.id) } }
         } }
-        T("Plus means money that went to ${p.name}, minus means money that came to you. Tap an entry to delete it.", 14, 500, Grey)
+        T("Plus means money that went to ${p.name}, minus means money that came to you.", 14, 500, Grey)
         if (p.balance != 0L) Btn("Remind me about this", Color.Transparent, Ink, Modifier.fillMaxWidth(), 48.dp, 16, Ink) { Nav.go(Scr.Edit(null, if (p.balance > 0) "Get ${Rules.taka(p.balance)} from ${p.name}" else "Pay ${Rules.taka(p.balance)} to ${p.name}")) }
+        Btn("Delete ${p.name}'s page", Color.Transparent, RedText, Modifier.fillMaxWidth(), 48.dp, 16) { askDeletePerson(p) }
     }
-    del?.let { e -> Ask("Delete this entry?", "${e.note}, ${Rules.taka(e.poisha)}. This can't be undone.", "Delete", close = { del = null }) { del = null; Store.deleteMoney(e.id) } }
 }
 
 @Composable fun MoneyAddScreen(who: String) {
@@ -156,7 +160,8 @@ private fun addBoard(ctx: Context) {
     val l = Store.data.tasks.filter { it.state != Task.OPEN }.sortedByDescending { it.closedAt ?: LocalDateTime.MIN }
     Page("History", { Nav.back() }) {
         if (l.isEmpty()) T("Finished and removed tasks show up here.", 16, 500)
-        l.take(300).forEach { t -> Card(click = { Nav.go(Scr.TaskView(t.id)) }) { T(t.name, 16, 900); T((if (t.state == Task.DONE) "Done " else "Removed ") + (t.closedAt?.let { dayText(it.toLocalDate()) } ?: "") + (if (t.closeNote.isBlank()) "" else ": ${t.closeNote}"), 14, 700, if (t.state == Task.DONE) Grey else RedText) } }
+        l.take(300).forEach { t -> Card(click = { Nav.go(Scr.TaskView(t.id)) }) { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T(t.name, 16, 900); T((if (t.state == Task.DONE) "Done " else "Removed ") + (t.closedAt?.let { dayText(it.toLocalDate()) } ?: "") + (if (t.closeNote.isBlank()) "" else ": ${t.closeNote}"), 14, 700, if (t.state == Task.DONE) Grey else RedText) }; Bin(t.name, WoodText) { askDelete("Delete forever?", "\"${t.name}\" also leaves your history. This can't be undone.") { Store.erase(setOf(t.id)) } } } } }
+        if (l.isNotEmpty()) Btn("Clear history", Color.Transparent, RedText, Modifier.fillMaxWidth(), 48.dp, 16) { askDelete("Clear the whole history?", "This deletes ${l.size} finished and removed bounties forever. Your open bounties stay.", "Delete all") { Store.erase(l.map { it.id }.toSet()) } }
     }
 }
 

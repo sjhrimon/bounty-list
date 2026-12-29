@@ -2,7 +2,6 @@ package com.sjhrimon.bountylist
 
 import android.content.Intent
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -55,9 +54,11 @@ fun defaultReminders(kind: String): Set<Int> = when (kind) {
     }
 
 /** One task on its roofed notice board. */
+fun askDeleteTask(t: Task, then: () -> Unit = {}) = askDelete("Delete this bounty?", "\"${t.name}\", ${dayText(t.due.toLocalDate())}." + (if (t.repeat != "NEVER" && t.state == Task.OPEN) " It repeats, and all future ones go too." else "") + " You can still find it in More, History.") { Store.delete(setOf(t.id)); then() }
+
 @Composable fun TaskBoard(t: Task) {
     val done = t.state == Task.DONE; val fg = if (t.high) White else Ink; val late = !done && !t.birthday && t.due.isBefore(Nav.now)
-    Row(Modifier.fillMaxWidth().noticeBoard(t.high).clickable { Nav.go(Scr.TaskView(t.id)) }.padding(17.dp, 24.dp, 12.dp, 13.dp).heightIn(min = 52.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().noticeBoard(t.high).clickable { Nav.go(Scr.TaskView(t.id)) }.padding(17.dp, 24.dp, 10.dp, 13.dp).heightIn(min = 52.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         KindIcon(t.kind, 30.dp, fg)
         Column(Modifier.weight(1f)) {
             T(t.name, 16, 900, fg, max = 2)
@@ -65,6 +66,7 @@ fun defaultReminders(kind: String): Set<Int> = when (kind) {
             val sub = if (done) listOf("Done " + (t.closedAt?.toLocalDate()?.let { if (it == Nav.now.toLocalDate()) "today" else dayText(it) } ?: "")) else listOfNotNull(if (days in 2..60 && !t.birthday) "In $days days, ${dayText(t.due.toLocalDate())}" else dueText(t.due, t.birthday), Store.data.course(t.courseId)?.code, if (t.delays.isNotEmpty()) "delayed ${t.delays.size}x" else null)
             T(sub.joinToString(", "), 13, 700, if (t.high) White else if (late) RedText else WoodText, max = 2)
         }
+        Bin(t.name, if (t.high) White else WoodText) { askDeleteTask(t) }
         if (done) Box(Modifier.size(50.dp).rotate(-12f).border(3.dp, if (t.high) White else RedText, RoundedCornerShape(8.dp)), Alignment.Center) { T("Done", 14, 900, if (t.high) White else RedText) }
         else Tick("Mark done: ${t.name}", false, fg) { Store.done(t.id) }
     }
@@ -78,7 +80,7 @@ fun defaultReminders(kind: String): Set<Int> = when (kind) {
     val n = open.count { due(it) == today }; val late = open.count { due(it) < today }
     Section(Sec.Bounties, 7.dp) {
         Heading("Bounties", (if (n == 0) "Nothing today" else "$n today") + (if (late > 0) ", $late late" else "")) {
-            RefreshBtn { Reminders.wake(ctx); Nav.now = LocalDateTime.now(); Nav.notify = Reminders.allowed(ctx); Toast.makeText(ctx, "Up to date", Toast.LENGTH_SHORT).show() }
+            Refresh()
             RoundAdd("Add a bounty") { Nav.go(Scr.Edit(null, date = maxOf(today, pick))) }
         }
         if (!Nav.notify) Note({ ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }) { T("Notifications are off", 17, 900, RedText); T("You won't get any reminders. Tap to turn them on.", 14, 500) }
@@ -89,7 +91,13 @@ fun defaultReminders(kind: String): Set<Int> = when (kind) {
         val here = open.filter { due(it) == pick } + d.tasks.filter { it.state == Task.DONE && due(it) == pick }.sortedBy { it.due }
         here.forEach { key(it.id) { TaskBoard(it) } }
         if (here.isEmpty()) Note { T("No bounties on this day.", 16, 700) }
-        if (pick >= today) Btn("Add a bounty on this day", modifier = Modifier.fillMaxWidth(), h = 50.dp, size = 16, border = Washi) { Nav.go(Scr.Edit(null, date = pick)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (pick >= today) Btn("Add a bounty on this day", modifier = Modifier.weight(1.5f), h = 50.dp, size = 15, border = Washi) { Nav.go(Scr.Edit(null, date = pick)) }
+            if (here.isNotEmpty()) Btn("Clear this day", Washi, RedText, Modifier.weight(1f), 50.dp, 15, RedText) {
+                val again = here.any { it.repeat != "NEVER" && it.state == Task.OPEN }
+                askDelete("Clear ${dayText(pick)}?", "This deletes ${if (here.size == 1) "1 bounty" else "all ${here.size} bounties"}: ${names(here.map { it.name })}." + (if (again) " Repeating ones stop completely." else "") + " You can still find them in More, History.", "Delete all") { Store.delete(here.map { it.id }.toSet()) }
+            }
+        }
         @Composable fun group(name: String, date: String, l: List<Task>) { val rest = l.filter { due(it) != pick }; if (rest.isNotEmpty()) { Head(name, date); rest.forEach { key(it.id) { TaskBoard(it) } } } }
         group("Late", "", open.filter { due(it) < today })
         group("Today", dayText(today), open.filter { due(it) == today })
@@ -149,19 +157,22 @@ private val PAPERS = listOf(Color(0xFFF6F1E6), Color(0xFFF3D9CF), Color(0xFFDDE6
 
 /** Wish papers hanging from bamboo. */
 @Composable fun TodoTab() {
-    val list = Store.data.visibleTodos(LocalDate.now()); var del by remember { mutableStateOf<Todo?>(null) }
+    val list = Store.data.visibleTodos(LocalDate.now()); val finished = list.filter { it.doneAt != null }
     Section(Sec.Todo, 0.dp) {
-        Heading("To-do", "${list.count { it.doneAt == null }} left") { RoundAdd("Add a to-do") { Nav.addTodo = true } }
+        Heading("To-do", "${list.count { it.doneAt == null }} left") { Refresh(); RoundAdd("Add a to-do") { Nav.addTodo = true } }
         if (list.isEmpty()) Note { T("No wishes hanging", 18, 900); T("Tap + to add something small, with no date.", 15, 500) }
         list.chunked(3).forEach { row ->
             Pole()
             Row(Modifier.fillMaxWidth().offset(y = (-8).dp).padding(bottom = 6.dp), Arrangement.spacedBy(11.dp)) {
-                row.forEach { x -> key(x.id) { Paper(x, Modifier.weight(1f)) { del = x } } }
+                row.forEach { x -> key(x.id) { Paper(x, Modifier.weight(1f)) { askDelete("Delete this to-do?", "\"${x.name}\". This can't be undone.") { Store.deleteTodos(setOf(x.id)) } } } }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        if (list.isNotEmpty()) Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(9.dp)) {
+            if (finished.isNotEmpty()) Btn("Clear finished", modifier = Modifier.weight(1f), h = 50.dp, size = 15, border = Washi) { askDelete("Clear finished to-dos?", "This deletes ${names(finished.map { it.name })}. This can't be undone.") { Store.deleteTodos(finished.map { it.id }.toSet()) } }
+            Btn("Clear all", Washi, RedText, Modifier.weight(1f), 50.dp, 15, RedText) { askDelete("Clear the whole to-do list?", "This deletes ${if (list.size == 1) "1 to-do" else "all ${list.size} to-dos"}: ${names(list.map { it.name })}. This can't be undone.", "Delete all") { Store.deleteTodos(list.map { it.id }.toSet()) } }
+        }
     }
-    del?.let { x -> Ask("Delete this?", x.name, "Delete", close = { del = null }) { del = null; Store.deleteTodo(x.id) } }
     if (Nav.addTodo) {
         var text by remember { mutableStateOf("") }
         Ask("New to-do", "", "Add", close = { Nav.addTodo = false }, extra = { Field("What do you need to do?", text, "Type here", 2) { text = it } }) { if (text.isNotBlank()) { Store.addTodo(text.trim()); Nav.addTodo = false } }
@@ -175,7 +186,7 @@ private val PAPERS = listOf(Color(0xFFF6F1E6), Color(0xFFF3D9CF), Color(0xFFDDE6
         T(x.name, if (x.name.length > 40) 14 else 16, 700, if (done) Grey else Ink, Modifier.fillMaxWidth().padding(end = 5.dp), max = 6, align = TextAlign.Center, strike = done)
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Tick((if (done) "Undo: " else "Mark done: ") + x.name, done, Red, true) { Store.toggleTodo(x.id) }
-            Box(Modifier.size(42.dp).clickable(role = Role.Button, onClick = delete).semantics { contentDescription = "Delete: ${x.name}" }, Alignment.Center) { Canvas(Modifier.size(11.dp)) { val s = size.width; val w = 2.dp.toPx(); drawLine(Grey, Offset(0f, 0f), Offset(s, s), w); drawLine(Grey, Offset(s, 0f), Offset(0f, s), w) } }
+            Bin(x.name, WoodText, click = delete)
         }
     }
 }
@@ -250,7 +261,11 @@ private val PAPERS = listOf(Color(0xFFF6F1E6), Color(0xFFF3D9CF), Color(0xFFDDE6
                 Btn("Delay or remove", WoodText, modifier = Modifier.weight(1f), size = 16) { Nav.go(Scr.DelayTask(id)) }
                 Btn("Edit", Color.Transparent, Ink, Modifier.weight(1f), size = 16, border = Ink) { Nav.go(Scr.Edit(id)) }
             }
-        } else Btn("Put it back on the list", modifier = Modifier.fillMaxWidth()) { Store.reopen(id); Nav.back() }
+            Btn("Delete", Color.Transparent, RedText, Modifier.fillMaxWidth(), 48.dp, 16) { askDeleteTask(t) { Nav.back() } }
+        } else {
+            Btn("Put it back on the list", modifier = Modifier.fillMaxWidth()) { Store.reopen(id); Nav.back() }
+            Btn("Delete forever", Color.Transparent, RedText, Modifier.fillMaxWidth(), 48.dp, 16) { askDelete("Delete forever?", "\"${t.name}\" also leaves your history. This can't be undone.") { Store.erase(setOf(id)); Nav.back() } }
+        }
     }
 }
 
@@ -267,7 +282,7 @@ private val PAPERS = listOf(Color(0xFFF6F1E6), Color(0xFFF3D9CF), Color(0xFFDDE6
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (note.isBlank()) T("Write a note to delay or remove this.", 14, 700, Grey)
             Btn("Delay to ${dayText(date)}", modifier = Modifier.fillMaxWidth(), on = note.isNotBlank() && ok) { Store.delay(id, to, reason, note.trim()); Nav.stack.removeAll { it is Scr.TaskView || it is Scr.DelayTask } }
-            Btn("Remove it, with this note", Color.Transparent, RedText, Modifier.fillMaxWidth(), 48.dp, 16, on = true) { if (note.isNotBlank()) ask = true }
+            Btn("Remove it, with this note", Color.Transparent, RedText, Modifier.fillMaxWidth(), 48.dp, 16, on = note.isNotBlank()) { ask = true }
         }
     }) {
         T(t.name, 20, 900)
