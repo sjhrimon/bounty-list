@@ -19,7 +19,6 @@ class AlarmActivity : ComponentActivity() {
     private var id by mutableIntStateOf(0)
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); Store.init(this); id = intent.getIntExtra("id", 0)
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             val t = Store.data.task(id)
             if (t == null || t.state != Task.OPEN) { androidx.compose.runtime.LaunchedEffect(id) { finish() }; return@setContent }
