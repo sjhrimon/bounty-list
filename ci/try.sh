@@ -19,9 +19,9 @@ PY
   [ -s /tmp/xy ]; }
 tap(){ # scrolls down a few times if needed
   for i in 1 2 3 4 5; do if find1 "$1" "$2"; then adb shell input tap $(cat /tmp/xy); echo "tapped $1"; sleep 1.3; return; fi
-    [ $i = 5 ] || { adb shell input swipe 540 1500 540 950 300; sleep .8; }; done; echo "NOT FOUND: $1"; }
+    [ $i = 5 ] || { adb shell input swipe 540 1200 540 650 300; sleep .8; }; done; echo "NOT FOUND: $1"; }
 has(){ if find1 "$1"; then echo "PASS shows: $1"; else echo "FAIL does not show: $1"; fi; }
-typ(){ tap "$1"; adb shell input text "$2"; sleep .8; adb shell input keyevent 111; sleep .8; }
+typ(){ tap "$1"; adb shell input text "$2"; sleep .8; adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent 4; sleep .8; }
 back(){ adb shell input keyevent 4; sleep 1.2; }
 see(){ adb shell run-as $P cat files/data.json > /tmp/now.json; python3 ci/check.py "$1"; }
 start(){ adb shell am start -W -n $P/.MainActivity | grep Activity; sleep 2; }

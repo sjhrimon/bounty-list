@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
@@ -75,10 +76,12 @@ object OwnArt {
     if (own != null) Image(own, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     else Image(painterResource(sec.art), null, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop)
     content()
+    // Keeps the clock readable when boxes scroll under it.
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Ink.copy(alpha = .85f), Ink.copy(alpha = .45f)))).windowInsetsTopHeight(WindowInsets.statusBars))
 }
 
 @Composable fun Plate(title: String, sub: String = "", size: Int = 26, modifier: Modifier = Modifier) =
-    Column(modifier.clip(RoundedCornerShape(4.dp)).background(Ink).padding(16.dp, 9.dp)) { Title(title, size, White); if (sub.isNotEmpty()) T(sub, 14, 700, White) }
+    Column(modifier.clip(RoundedCornerShape(4.dp)).background(Ink).border(1.5.dp, Slip.copy(alpha = .3f), RoundedCornerShape(4.dp)).padding(16.dp, 9.dp)) { Title(title, size, White); if (sub.isNotEmpty()) T(sub, 14, 700, White) }
 
 /** Section heading that scrolls with the page; the koi shows above it. */
 @Composable fun Heading(title: String, sub: String, right: @Composable () -> Unit = {}) =

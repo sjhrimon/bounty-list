@@ -100,7 +100,7 @@ private fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.selectedStat
 @Composable fun Field(label: String, value: String, hint: String = "", lines: Int = 1, number: Boolean = false, modifier: Modifier = Modifier, change: (String) -> Unit) =
     Column(modifier, Arrangement.spacedBy(6.dp)) {
         T(label, 15, 900)
-        BasicTextField(value, change, Modifier.fillMaxWidth().semantics { contentDescription = label }, textStyle = TextStyle(color = Ink, fontSize = 17.sp, fontWeight = FontWeight.W700, fontFamily = Zen),
+        BasicTextField(value, { v -> change(if (number) v.filter { it.isDigit() || it == '.' } else v) }, Modifier.fillMaxWidth().semantics { contentDescription = label }, textStyle = TextStyle(color = Ink, fontSize = 17.sp, fontWeight = FontWeight.W700, fontFamily = Zen),
             singleLine = lines == 1, minLines = lines, cursorBrush = SolidColor(Red),
             keyboardOptions = KeyboardOptions(capitalization = if (number) KeyboardCapitalization.None else KeyboardCapitalization.Sentences, keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text),
             decorationBox = { inner ->
