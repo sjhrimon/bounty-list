@@ -1,0 +1,61 @@
+13
+v10.apk: 1 file pushed, 0 skipped. 33.3 MB/s (1499068 bytes in 0.043s)
+== v10: Success
+ versionCode=1 minSdk=26 targetSdk=34  versionName=1.0  firstInstallTime=2026-12-29 16:52:09 
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Status: ok
+Activity: com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity
+tapped Add a bounty
+tapped Simple to-do
+tapped What do you need to do?
+tapped Add to the list
+PASS shows: Keep me
+v11.apk: 1 file pushed, 0 skipped. 248.6 MB/s (2929415 bytes in 0.011s)
+== v11: Success
+ versionCode=2 minSdk=28 targetSdk=34  versionName=1.1  firstInstallTime=2026-12-29 16:52:09 
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Status: ok
+Activity: com.sjhrimon.bountylist/.MainActivity
+tapped To-do
+PASS shows: Keep me
+v121.apk: 1 file pushed, 0 skipped. 253.8 MB/s (2929471 bytes in 0.011s)
+== v121: Success
+ versionCode=4 minSdk=28 targetSdk=34  versionName=1.2.1  firstInstallTime=2026-12-29 16:52:09 
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Status: ok
+Activity: com.sjhrimon.bountylist/.MainActivity
+tapped To-do
+PASS shows: Keep me
+-- 1.2 then 1.2.1, and a fresh install
+Success
+v11.apk: 1 file pushed, 0 skipped. 225.4 MB/s (2929415 bytes in 0.012s)
+== v11: Success
+ versionCode=2 minSdk=28 targetSdk=34  versionName=1.1  firstInstallTime=2026-12-29 16:53:11 
+v12.apk: 1 file pushed, 0 skipped. 238.0 MB/s (2929471 bytes in 0.012s)
+== v12: Success
+ versionCode=3 minSdk=28 targetSdk=34  versionName=1.2  firstInstallTime=2026-12-29 16:53:11 
+v121.apk: 1 file pushed, 0 skipped. 242.3 MB/s (2929471 bytes in 0.012s)
+== v121: Success
+ versionCode=4 minSdk=28 targetSdk=34  versionName=1.2.1  firstInstallTime=2026-12-29 16:53:11 
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Status: ok
+Activity: com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity
+Success
+v121.apk: 1 file pushed, 0 skipped. 255.9 MB/s (2929471 bytes in 0.011s)
+== v121: Success
+ versionCode=4 minSdk=28 targetSdk=34  versionName=1.2.1  firstInstallTime=2026-12-29 16:53:20 
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Status: ok
+Activity: com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity
+-- the wrong order (older over newer)
+v11.apk: 1 file pushed, 0 skipped. 244.4 MB/s (2929415 bytes in 0.011s)
+== v11: Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected: Update version code 2 is older than current 4]
+ versionCode=4 minSdk=28 targetSdk=34  versionName=1.2.1  firstInstallTime=2026-12-29 16:53:20 
+-- opened by tapping the file, like on a phone
+Success
+v121.apk: 1 file pushed, 0 skipped. 107.5 MB/s (2929471 bytes in 0.026s)
+Starting: Intent { act=android.intent.action.VIEW_DOWNLOADS }
+tapped Bounty-List-1.2.1
+NOT FOUND: Install
+NOT FOUND: INSTALL
+
