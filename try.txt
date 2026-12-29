@@ -1,0 +1,200 @@
+Performing Streamed Install
+Success
+--- first start: asks for permission once
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity
+tapped Allow
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+(above must be MainActivity, not the permission screen)
+tapped Academic
+tapped Semester name
+tapped Next: add courses
+tapped Add a course
+tapped Course code
+tapped Course name
+tapped Save course
+tapped See my marks
+PASS semester 
+--- reminder after a phone restart
+due at 2026-12-29 17:32:07
+/tmp/soon.json: 1 file pushed, 0 skipped. 11.8 MB/s (2213 bytes in 0.000s)
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+phone is back at Tue Dec 29 17:30:33 UTC 2026
+looked at Tue Dec 29 17:32:11 UTC 2026
+PASS shows: Reminder after restart
+--- example data, saved in the format of version 1.0
+/tmp/data.json: 1 file pushed, 0 skipped. 61.5 MB/s (5872 bytes in 0.000s)
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+tapped Thu 31 Dec,
+PASS shows: Thu 31 Dec, 3 bounties
+PASS shows: Thesis draft
+PASS shows: OS lab report
+PASS shows: AI quiz
+PASS shows: Add a bounty on this day
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+tapped Next month
+tapped Previous month
+PASS shows: December
+PASS shows: Tue 29 Dec, 2 bounties
+tapped Refresh
+PASS shows: Updated
+tapped What do the icons
+tapped Hide icon
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+tapped Add a bounty
+tapped What do you need to do?
+tapped Report
+tapped CSE324
+tapped Add to the list
+PASS added 
+tapped OS assignment
+tapped Delay or remove
+tapped Delay to
+PASS note-needed no delay without a note
+tapped Note (needed)
+tapped Delay to
+PASS delayed 
+tapped OS quiz 3
+tapped Done
+PASS quiz-done 
+tapped To-do
+tapped Add a to-do
+tapped What do you need to do?
+tapped Add
+tapped Print project report
+PASS todo 
+tapped Academic
+PASS shows: OS quiz 3 is done
+tapped Add mark
+tapped Final
+tapped Out of 40
+tapped Save
+PASS mark 
+tapped Routine
+tapped Add a class
+tapped CSE324
+tapped Mon
+tapped Thu
+tapped Add
+PASS routine 
+tapped Semester and courses
+tapped Money
+tapped Add money entry
+tapped Who?
+tapped They paid me back
+tapped Amount in taka
+tapped Note (needed)
+tapped Save
+PASS money one Rahim account, Tk 349.50
+tapped Rahim
+tapped More
+tapped Missed a class
+tapped Operating Systems
+tapped Save
+PASS missed 
+tapped Background
+--- backup and restore
+tapped Backup
+tapped Save a backup
+tapped SAVE
+PASS shows: Saved.
+tapped To-do
+tapped Delete: Buy a gift
+tapped Delete
+tapped More
+tapped Backup
+tapped Restore from a backup
+tapped bounty-list-backup
+tapped Restore
+PASS restored same as before the backup
+--- delete, always with a popup
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+tapped Thu 31 Dec,
+tapped Delete: Thesis draft
+tapped Cancel
+PASS delete-cancelled Cancel keeps it
+tapped Delete: Thesis draft
+tapped Delete
+PASS one-deleted 
+tapped Clear this day
+tapped Cancel
+PASS day-kept Cancel keeps the day
+tapped Clear this day
+tapped Delete all
+PASS day-cleared other days stay
+tapped To-do
+tapped Refresh
+tapped Clear finished
+tapped Delete
+PASS finished-cleared 
+tapped Clear all
+tapped Cancel
+PASS todos-kept Cancel keeps them
+tapped Clear all
+tapped Delete all
+PASS todos-cleared 
+tapped Money
+tapped Refresh
+tapped Delete: Karim
+tapped Delete
+PASS person-deleted 
+tapped Rahim
+tapped Delete: Cash
+tapped Delete
+PASS entry-deleted 
+tapped More
+tapped History
+tapped Thesis draft
+tapped Put it back
+PASS put-back 
+tapped Delete: OS lab report
+tapped Delete
+PASS erased 
+tapped Clear history
+tapped Delete all
+PASS history-cleared 
+--- home screen board
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+tapped More
+tapped Board
+NOT FOUND: Add automatically
+tapped Add to home screen
+tapped Refresh
+tapped Mark done: Prepare
+PASS board-done 
+--- alarm on a locked phone
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Warning: Activity not started, its current task has been brought to the front
+Activity: com.sjhrimon.bountylist/.MainActivity
+tapped More
+tapped Phone setup
+tapped Test the alarm
+tapped Done
+PASS test-gone the test leaves nothing behind
+--- release build
+Success
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 1066 ms
+Starting: Intent { cmp=com.sjhrimon.bountylist/.MainActivity }
+Activity: com.sjhrimon.bountylist/.MainActivity
+tapped To-do
+tapped Academic
+tapped Money
+tapped More
+tapped Phone setup
+tapped Test the alarm
+--- crashes
