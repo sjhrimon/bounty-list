@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,13 +73,13 @@ fun dueText(due: LocalDateTime, birthday: Boolean = false): String {
 
 @Composable fun T(
     text: String, size: Int = 16, w: Int = 700, color: Color = Ink, modifier: Modifier = Modifier, font: FontFamily = Zen,
-    max: Int = Int.MAX_VALUE, align: TextAlign = TextAlign.Start, strike: Boolean = false,
-) = BasicText(text, modifier, TextStyle(color = color, fontSize = size.sp, fontWeight = FontWeight(w), fontFamily = font, textAlign = align,
-    lineHeight = (size * 1.28f).sp, textDecoration = if (strike) TextDecoration.LineThrough else null), maxLines = max, overflow = TextOverflow.Ellipsis)
+    max: Int = Int.MAX_VALUE, align: TextAlign = TextAlign.Start, strike: Boolean = false, fixed: Boolean = false,
+) = with(size / (if (fixed) LocalDensity.current.fontScale else 1f)) { BasicText(text, modifier, TextStyle(color = color, fontSize = this.sp, fontWeight = FontWeight(w), fontFamily = font, textAlign = align,
+    lineHeight = (this * 1.28f).sp, textDecoration = if (strike) TextDecoration.LineThrough else null), maxLines = max, overflow = TextOverflow.Ellipsis) }
 
 @Composable fun Title(text: String, size: Int = 27, color: Color = Ink, modifier: Modifier = Modifier) = T(text, size, 400, color, modifier, Dela)
 
-@Composable fun Btn(text: String, bg: Color = Ink, fg: Color = Slip, modifier: Modifier = Modifier, h: Dp = 56.dp, size: Int = 17, border: Color? = null, on: Boolean = true, click: () -> Unit) {
+@Composable fun Btn(text: String, bg: Color = LocalSec.current.accent, fg: Color = Slip, modifier: Modifier = Modifier, h: Dp = 56.dp, size: Int = 17, border: Color? = null, on: Boolean = true, click: () -> Unit) {
     val s = RoundedCornerShape(15.dp)
     Box(modifier.heightIn(min = h).clip(s).background(if (on) bg else Line)
         .then(if (border != null) Modifier.border(BorderStroke(2.dp, border), s) else Modifier)
@@ -87,14 +88,14 @@ fun dueText(due: LocalDateTime, birthday: Boolean = false): String {
     }
 }
 
-@Composable fun Chip(text: String, on: Boolean, color: Color = Ink, modifier: Modifier = Modifier, click: () -> Unit) =
+@Composable fun Chip(text: String, on: Boolean, color: Color = LocalSec.current.accent, modifier: Modifier = Modifier, click: () -> Unit) =
     Box(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) color else Slip).clickable(role = Role.Button, onClick = click)
         .semantics { selectedState(on) }.padding(horizontal = 13.dp, vertical = 8.dp), Alignment.Center) { T(text, 15, 700, if (on) Slip else Ink, align = TextAlign.Center) }
 
 private fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.selectedState(on: Boolean) { this[androidx.compose.ui.semantics.SemanticsProperties.Selected] = on }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun Chips(items: List<String>, picked: (String) -> Boolean, color: Color = Ink, click: (String) -> Unit) =
+@Composable fun Chips(items: List<String>, picked: (String) -> Boolean, color: Color = LocalSec.current.accent, click: (String) -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { items.forEach { Chip(it, picked(it), color) { click(it) } } }
 
 @Composable fun Field(label: String, value: String, hint: String = "", lines: Int = 1, number: Boolean = false, modifier: Modifier = Modifier, change: (String) -> Unit) =
@@ -115,15 +116,6 @@ private fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.selectedStat
 
 @Composable fun Card(modifier: Modifier = Modifier, bg: Color = Slip, click: (() -> Unit)? = null, body: @Composable ColumnScope.() -> Unit) =
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg).then(if (click != null) Modifier.clickable(onClick = click) else Modifier).padding(16.dp, 12.dp), content = body)
-
-@Composable fun IconBtn(label: String, plus: Boolean, bg: Color = Color.Transparent, click: () -> Unit) =
-    Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(bg).clickable(role = Role.Button, onClick = click).semantics { contentDescription = label }, Alignment.Center) {
-        Canvas(Modifier.size(19.dp)) {
-            val w = 3.4.dp.toPx(); val s = size.width
-            if (plus) { drawLine(Slip, Offset(s / 2, 0f), Offset(s / 2, s), w, StrokeCap.Round); drawLine(Slip, Offset(0f, s / 2), Offset(s, s / 2), w, StrokeCap.Round) }
-            else { drawLine(Slip, Offset(0f, 0f), Offset(s, s), w, StrokeCap.Round); drawLine(Slip, Offset(s, 0f), Offset(0f, s), w, StrokeCap.Round) }
-        }
-    }
 
 @Composable fun Ask(title: String, text: String, yes: String, no: String = "Cancel", close: () -> Unit, extra: @Composable ColumnScope.() -> Unit = {}, ok: () -> Unit) =
     Dialog(close) {

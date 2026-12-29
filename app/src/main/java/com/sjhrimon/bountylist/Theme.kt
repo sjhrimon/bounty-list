@@ -44,7 +44,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 val Wood = Color(0xFFEBD6B0); val WoodEdge = Color(0xFF8A6237); val WoodText = Color(0xFF57462F); val RedEdge = Color(0xFF7E2219)
-val Indigo = Color(0xFF273C64); val Bamboo = Color(0xFF486643); val Gold = Color(0xFFD9A93F); val BookPage = Color(0xFFF3E6CB); val White = Color.White
+val Indigo = Color(0xFF273C64); val Bamboo = Color(0xFF486643); val Gold = Color(0xFFD9A93F); val BookPage = Color(0xFFF3E6CB); val White = Color.White; val Washi = Color(0xFFFBF5E6)
 
 /** Each section has its own colour of the koi background. */
 enum class Sec(val art: Int, val accent: Color, val tab: Color) {
@@ -80,12 +80,56 @@ object OwnArt {
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Ink.copy(alpha = .85f), Ink.copy(alpha = .45f)))).windowInsetsTopHeight(WindowInsets.statusBars))
 }
 
-@Composable fun Plate(title: String, sub: String = "", size: Int = 26, modifier: Modifier = Modifier) =
-    Column(modifier.clip(RoundedCornerShape(4.dp)).background(Ink).border(1.5.dp, Slip.copy(alpha = .3f), RoundedCornerShape(4.dp)).padding(16.dp, 9.dp)) { Title(title, size, White); if (sub.isNotEmpty()) T(sub, 14, 700, White) }
+/** Hand-made paper with stepped corners and a thin inner line. */
+private fun paperPath(l: Float, t: Float, r: Float, b: Float, c: Float) = Path().apply {
+    moveTo(l + c, t); lineTo(r - c, t); lineTo(r - c, t + c); lineTo(r, t + c); lineTo(r, b - c); lineTo(r - c, b - c); lineTo(r - c, b)
+    lineTo(l + c, b); lineTo(l + c, b - c); lineTo(l, b - c); lineTo(l, t + c); lineTo(l + c, t + c); close()
+}
+fun Modifier.washi(accent: Color) = drawBehind {
+    val u = density; val w = size.width; val h = size.height
+    drawPath(paperPath(0f, 0f, w, h, 6 * u), Washi); drawPath(paperPath(u, u, w - u, h - u, 6 * u), accent, style = Stroke(2 * u))
+    drawPath(paperPath(5 * u, 5 * u, w - 5 * u, h - 5 * u, 6 * u), accent.copy(alpha = .4f), style = Stroke(u))
+}
+
+/** Kakejiku: a small hanging scroll that carries the page name. */
+@Composable fun Plate(title: String, sub: String = "", size: Int = 26, modifier: Modifier = Modifier) { val accent = LocalSec.current.accent
+    Column(modifier.padding(top = 15.dp).drawBehind {
+        val u = density; val w = this.size.width; val h = this.size.height; val cord = Gold
+        drawLine(cord, Offset(w / 2, -14 * u), Offset(13 * u, 4 * u), 2 * u); drawLine(cord, Offset(w / 2, -14 * u), Offset(w - 13 * u, 4 * u), 2 * u); drawCircle(cord, 4 * u, Offset(w / 2, -13 * u))
+        drawRect(Washi, Offset(6 * u, 5 * u), Size(w - 12 * u, h - 10 * u))
+        // brocade edges
+        listOf(6 * u, w - 13 * u).forEach { drawRect(accent, Offset(it, 5 * u), Size(7 * u, h - 10 * u)) }
+        listOf(14.5f * u, w - 14.5f * u).forEach { drawLine(Gold, Offset(it, 5 * u), Offset(it, h - 5 * u), 1.4f * u) }
+        // rollers with gold ends
+        listOf(0f, h - 9 * u).forEach { y -> drawRoundRect(Gold, Offset(0f, y + u), Size(w, 7 * u), CornerRadius(3 * u)); drawRoundRect(Color(0xFF5B2A1A), Offset(5 * u, y), Size(w - 10 * u, 9 * u), CornerRadius(3 * u)) }
+    }.padding(24.dp, 14.dp)) { Title(title, size, Ink); if (sub.isNotEmpty()) T(sub, 14, 700, WoodText) }
+}
+
+/** Small paper banner with a cut end, for headings between boxes. */
+@Composable fun Tag(text: String, size: Int = 15, left: Boolean = false) { val accent = LocalSec.current.accent
+    Box(Modifier.drawBehind {
+        val u = density; val w = this.size.width; val h = this.size.height; val n = 8 * u
+        val p = Path().apply { if (left) { moveTo(0f, 0f); lineTo(w, 0f); lineTo(w, h); lineTo(0f, h); lineTo(n, h / 2) } else { moveTo(0f, 0f); lineTo(w, 0f); lineTo(w - n, h / 2); lineTo(w, h); lineTo(0f, h) }; close() }
+        drawPath(p, Washi); drawPath(p, Gold, style = Stroke(1.6f * u)); val x = if (left) w - 5 * u else 5 * u; drawLine(accent, Offset(x, 0f), Offset(x, h), 3 * u)
+    }.padding(if (left) 16.dp else 13.dp, 5.dp, if (left) 13.dp else 17.dp, 5.dp)) { T(text, size, 900, Ink) }
+}
+
+/** Short message on hand-made paper. */
+@Composable fun Note(click: (() -> Unit)? = null, body: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().washi(LocalSec.current.accent).then(if (click != null) Modifier.clickable(onClick = click) else Modifier).padding(18.dp, 14.dp), content = body)
+
+@Composable fun RoundBtn(label: String, size: Dp, click: () -> Unit, draw: DrawScope.() -> Unit) =
+    Box(Modifier.size(size).clip(CircleShape).background(LocalSec.current.accent).border(3.dp, Washi, CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = label }, Alignment.Center) { Canvas(Modifier.size(size * .36f), draw) }
+@Composable fun CloseBtn(click: () -> Unit) = RoundBtn("Close", 48.dp, click) { val w = 3.2f * density; val s = this.size.width; drawLine(Slip, Offset(0f, 0f), Offset(s, s), w, StrokeCap.Round); drawLine(Slip, Offset(s, 0f), Offset(0f, s), w, StrokeCap.Round) }
+@Composable fun RefreshBtn(click: () -> Unit) = RoundBtn("Refresh", 48.dp, click) {
+    val w = 3 * density; val s = this.size.width; drawArc(Slip, -40f, 290f, false, style = Stroke(w, cap = StrokeCap.Round))
+    val x = s * .5f + s * .5f * cos(Math.toRadians(-40.0)).toFloat(); val y = s * .5f + s * .5f * sin(Math.toRadians(-40.0)).toFloat()
+    drawPath(Path().apply { moveTo(x + 4.5f * density, y - 6 * density); lineTo(x + 3 * density, y + 4 * density); lineTo(x - 6 * density, y + density); close() }, Slip)
+}
 
 /** Section heading that scrolls with the page; the koi shows above it. */
 @Composable fun Heading(title: String, sub: String, right: @Composable () -> Unit = {}) =
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 104.dp, bottom = 14.dp), Arrangement.SpaceBetween, Alignment.Bottom) { Plate(title, sub, modifier = Modifier.weight(1f, false)); Spacer(Modifier.width(10.dp)); right() }
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 92.dp, bottom = 14.dp), Arrangement.SpaceBetween, Alignment.Bottom) { Plate(title, sub, modifier = Modifier.weight(1f, false)); Spacer(Modifier.width(10.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { right() } }
 
 @Composable fun RoundAdd(label: String, click: () -> Unit) =
     Box(Modifier.size(58.dp).clip(CircleShape).background(LocalSec.current.accent).border(3.dp, Slip, CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = label }, Alignment.Center) {
@@ -93,13 +137,13 @@ object OwnArt {
     }
 
 @Composable fun Section(sec: Sec, gap: Dp = 9.dp, content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp), Arrangement.spacedBy(gap), content = content)
+    Column(Modifier.fillMaxSize().verticalScroll(Nav.scroll[sec.ordinal]).padding(start = 16.dp, end = 16.dp, bottom = 20.dp), Arrangement.spacedBy(gap), content = content)
 
 /** A form or detail page: a sheet of paper over the koi. */
 @Composable fun Page(title: String, close: () -> Unit, footer: (@Composable () -> Unit)? = null, body: @Composable ColumnScope.() -> Unit) = Backdrop(LocalSec.current) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(12.dp, 14.dp, 12.dp, 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Plate(title, size = 22, modifier = Modifier.weight(1f, false)); Spacer(Modifier.width(10.dp)); IconBtn("Close", false, Ink, close)
+            Plate(title, size = 22, modifier = Modifier.weight(1f, false)); Spacer(Modifier.width(10.dp)); CloseBtn(close)
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             Column(Modifier.weight(1f, false).clip(RoundedCornerShape(8.dp)).background(Paper)) {

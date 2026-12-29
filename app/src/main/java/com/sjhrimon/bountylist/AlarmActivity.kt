@@ -40,7 +40,7 @@ class AlarmActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (t.details.isNotBlank()) Box(Modifier.padding(bottom = 12.dp).clip(RoundedCornerShape(4.dp)).background(Ink).padding(14.dp, 9.dp)) { T(t.details, 15, 700, White, max = 4) }
+                    if (t.details.isNotBlank()) Box(Modifier.padding(bottom = 12.dp)) { Note { T(t.details, 15, 700, max = 4) } }
                     Btn("Done", Red, White, Modifier.fillMaxWidth(), 66.dp, 21, Slip) { Store.done(id); finish() }
                     Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
                         Btn("Remind in 1 hour", Slip, Ink, Modifier.weight(1f), size = 16) { Store.snooze(id); finish() }

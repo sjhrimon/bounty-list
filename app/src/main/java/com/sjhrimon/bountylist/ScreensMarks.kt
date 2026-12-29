@@ -47,8 +47,8 @@ fun need(c: Course, goal: Double): Pair<String, String> {
             T("Now add your courses", 18, 900); T("Code, name and credits. After that you'll see your marks here. The routine is optional.", 15, 500); Spacer(Modifier.height(12.dp))
             Btn("Add courses", Indigo, White, Modifier.fillMaxWidth()) { Nav.go(Scr.SemesterSetup) }
         } else {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Ink).padding(18.dp, 9.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                T("Expected SGPA\nGoal ${two(d.goal)}", 15, 700, White); Title(sgpa?.let { two(it) } ?: "-", 35, Color(0xFFE9C46A))
+            Row(Modifier.fillMaxWidth().washi(Indigo).padding(20.dp, 11.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                T("Expected SGPA\nGoal ${two(d.goal)}", 15, 700); Title(sgpa?.let { two(it) } ?: "-", 35, Indigo)
             }
             d.tasks.filter { it.markPending }.forEach { t ->
                 Card(bg = Red) {
@@ -71,13 +71,13 @@ fun need(c: Course, goal: Double): Pair<String, String> {
                     }
                 }
             } }
-            if (sgpa != null) Card(bg = Ink) {
+            if (sgpa != null) Note {
                 val n = cs.count { it.started }
-                T((if (n < cs.size) "SGPA counts $n of ${cs.size} courses. " else "") + "Where the final has no mark or guess, it assumes the final goes like your marks so far.", 13, 500, White)
+                T((if (n < cs.size) "SGPA counts $n of ${cs.size} courses. " else "") + "Where the final has no mark or guess, it assumes the final goes like your marks so far.", 13, 500)
                 val worst = cs.filter { it.started && Marks.gradePoint(it.expectedTotal()) < d.goal }.minByOrNull { Marks.gradePoint(it.expectedTotal()) }
-                if (sgpa + 1e-9 < d.goal && worst != null) T("${worst.code} is pulling your SGPA down the most.", 14, 900, Color(0xFFE9C46A), Modifier.padding(top = 5.dp))
+                if (sgpa + 1e-9 < d.goal && worst != null) T("${worst.code} is pulling your SGPA down the most.", 14, 900, RedText, Modifier.padding(top = 5.dp))
             }
-            Btn("Semester and courses", Ink, White, Modifier.fillMaxWidth(), 50.dp, 16, Slip) { Nav.go(Scr.SemesterSetup) }
+            Btn("Semester and courses", Indigo, White, Modifier.fillMaxWidth(), 50.dp, 16, Slip) { Nav.go(Scr.SemesterSetup) }
         }
     }
 }
@@ -91,7 +91,7 @@ private fun startSemester(name: String) = Store.update { x -> x.copy(nextId = x.
     Backdrop(Sec.Academic) { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(16.dp, 14.dp), Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 5.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
             Plate("Routine", "Optional, once per semester", modifier = Modifier.weight(1f, false)); Spacer(Modifier.width(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) { RoundAdd("Add a class") { add = true }; IconBtn("Close", false, Ink) { Nav.back() } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) { RoundAdd("Add a class") { add = true }; CloseBtn { Nav.back() } }
         }
         listOf(6, 7, 1, 2, 3, 4, 5).chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(9.dp)) {
@@ -106,7 +106,7 @@ private fun startSemester(name: String) = Store.update { x -> x.copy(nextId = x.
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        Card(bg = Ink) { T("Tap a class to remove it. On class days, the app asks in the evening if you missed any.", 14, 500, White) }
+        Note { T("Tap a class to remove it. On class days, the app asks in the evening if you missed any.", 14, 500) }
     } }
     del?.let { (c, s) -> Ask("Remove this class?", "${c.code}, ${DAYS[s.day - 1]} ${minText(s.start)}", "Remove", close = { del = null }) { del = null; Store.course(c.id) { it.copy(slots = it.slots - s) } } }
     if (add) {
@@ -157,7 +157,7 @@ private fun startSemester(name: String) = Store.update { x -> x.copy(nextId = x.
         Ask(if (quiz) "Quiz ${i + 1}" else k, "", "Save", close = { edit = null }, extra = {
             Field("Out of ${num(max)}", text, "0", number = true) { text = it }
             if (text.isNotBlank() && !ok) T("Enter a number from 0 to ${num(max)}.", 14, 700, RedText)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("Real mark", !guess, Ink, Modifier.weight(1f)) { guess = false }; Chip("My guess", guess, Ink, Modifier.weight(1f)) { guess = true } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("Real mark", !guess, Indigo, Modifier.weight(1f)) { guess = false }; Chip("My guess", guess, Indigo, Modifier.weight(1f)) { guess = true } }
             if (cur != null) Btn("Clear this mark", Color.Transparent, RedText, Modifier.fillMaxWidth(), 44.dp, 15) { put(null) }
             else if (quiz && c.quizzes.size > 3) Btn("Delete this quiz", Color.Transparent, RedText, Modifier.fillMaxWidth(), 44.dp, 15) { Store.course(id) { x -> x.copy(quizzes = x.quizzes.filterIndexed { j, _ -> j != i }) }; edit = null }
         }) { if (ok) put(M(v!!, guess)) }

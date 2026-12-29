@@ -32,6 +32,7 @@ class BoardWidget : AppWidgetProvider() {
             val own = OwnArt.forBoard(ctx); if (own != null) setImageViewBitmap(R.id.art, own) else setImageViewResource(R.id.art, R.drawable.board_art)
             setRemoteAdapter(R.id.list, Intent(ctx, BoardService::class.java).setData(Uri.parse("board://$id")))
             setOnClickPendingIntent(R.id.add, Reminders.open(ctx, "add"))
+            setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(ctx, 6, Intent(ctx, WakeReceiver::class.java).setAction("refresh"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             setOnClickPendingIntent(R.id.head, Reminders.open(ctx, "home"))
             setPendingIntentTemplate(R.id.list, PendingIntent.getActivity(ctx, 5, Intent(ctx, BoardActionActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_UPDATE_CURRENT or (if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)))

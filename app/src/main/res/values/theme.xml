@@ -2,7 +2,7 @@
     <string name="app_name">Bounty List</string>
     <color name="ink">#1E1B1A</color><color name="paper">#E4E0D8</color><color name="slip">#F4F1EA</color>
     <color name="red">#C43D30</color><color name="red_text">#A33024</color><color name="wood">#EBD6B0</color><color name="wood_edge">#8A6237</color><color name="red_edge">#7E2219</color><color name="wood_text">#57462F</color>
-    <color name="grey_text">#575150</color>
+    <color name="washi">#FBF5E6</color><color name="grey_text">#575150</color>
     <style name="Theme.BountyList" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ink</item>
         <item name="android:colorAccent">@color/red_text</item>

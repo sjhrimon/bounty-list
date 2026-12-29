@@ -21,13 +21,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 sealed interface Scr {
     data class Edit(val id: Int?, val name: String = "", val kind: String = "Personal", val date: java.time.LocalDate? = null) : Scr
-    data object Calendar : Scr
     data object Routine : Scr
     data object Background : Scr
     data class TaskView(val id: Int) : Scr
@@ -50,6 +50,13 @@ object Nav {
     var opened by mutableIntStateOf(0)
     var notify by mutableStateOf(true)
     var addTodo by mutableStateOf(false)
+    /** The time shown on screen. Moves every minute while the app is open, and on refresh. */
+    var now by mutableStateOf(java.time.LocalDateTime.now())
+    /** The day picked in the calendar, kept while you visit other pages. */
+    var day by mutableStateOf(java.time.LocalDate.now())
+    var month by mutableStateOf(java.time.YearMonth.now())
+    val scroll = List(5) { androidx.compose.foundation.ScrollState(0) }
+    fun pick(d: java.time.LocalDate) { day = d; month = java.time.YearMonth.from(d) }
     val stack = mutableStateListOf<Scr>()
     fun go(s: Scr) { stack.add(s) }
     fun back() { stack.removeLastOrNullSafe() }
@@ -82,9 +89,15 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    override fun onStart() { super.onStart(); if (day != java.time.LocalDate.now()) { day = java.time.LocalDate.now(); Nav.opened++ } }
-    override fun onResume() { super.onResume(); Nav.notify = Reminders.allowed(this) }
-    private var day = java.time.LocalDate.now()
+    private val clock = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tick = object : Runnable { override fun run() { look(); clock.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L) } }
+    /** Keeps "today", "late" and the picked day right, also when the app stays open past midnight. */
+    private fun look() {
+        val was = Nav.now.toLocalDate(); Nav.now = java.time.LocalDateTime.now(); Nav.notify = Reminders.allowed(this)
+        if (Nav.now.toLocalDate() != was) { Nav.pick(Nav.now.toLocalDate()); Nav.opened++ }
+    }
+    override fun onResume() { super.onResume(); clock.removeCallbacks(tick); tick.run() }
+    override fun onPause() { clock.removeCallbacks(tick); super.onPause() }
     override fun onDestroy() { if (isFinishing) Auth.ask = null; super.onDestroy() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); route(i) }
     override fun onStop() { super.onStop(); unlocked = false }
@@ -92,7 +105,7 @@ class MainActivity : ComponentActivity() {
     private fun route(i: Intent) {
         val id = i.getIntExtra("id", 0)
         val to = when (i.getStringExtra("open")) {
-            "add" -> Scr.Calendar; "task" -> Scr.TaskView(id); "delay" -> Scr.DelayTask(id); "evening" -> Scr.Evening
+            "add" -> Scr.Edit(null); "task" -> Scr.TaskView(id); "delay" -> Scr.DelayTask(id); "evening" -> Scr.Evening
             "home", "todo" -> null
             else -> return
         }
@@ -124,16 +137,16 @@ class MainActivity : ComponentActivity() {
 /** Which theme a page belongs to. */
 private fun section(s: Scr?): Sec = when (s) {
     null -> Sec.entries[Nav.tab]
-    is Scr.Edit, is Scr.TaskView, is Scr.DelayTask, Scr.Calendar -> Sec.Bounties
+    is Scr.Edit, is Scr.TaskView, is Scr.DelayTask -> Sec.Bounties
     Scr.Evening, Scr.Routine, Scr.SemesterSetup, is Scr.CourseMarks, is Scr.CourseEdit -> Sec.Academic
     is Scr.MoneyAdd, is Scr.PersonView -> Sec.Money
     Scr.Supervisor, Scr.History, Scr.PhoneSetup, Scr.Backup, Scr.Background -> Sec.More
 }
 
-@Composable fun NavBar() = Row(Modifier.fillMaxWidth().background(Ink).navigationBarsPadding().padding(6.dp, 12.dp)) {
+@Composable fun NavBar() = Row(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.lerp(LocalSec.current.accent, Color.Black, .62f)).drawBehind { drawRect(Gold, size = androidx.compose.ui.geometry.Size(size.width, 2 * density)) }.navigationBarsPadding().padding(6.dp, 12.dp)) {
     listOf("Bounties", "To-do", "Academic", "Money", "More").forEachIndexed { i, n ->
         val on = Nav.tab == i
-        Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(13.dp)).background(if (on) Sec.entries[i].tab else Color.Transparent).clickable(role = Role.Tab) { Nav.tab = i }, Alignment.Center) { T(n, 13, 700, if (on && i == 3) Ink else White, max = 1) }
+        Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(13.dp)).background(if (on) Sec.entries[i].tab else Color.Transparent).clickable(role = Role.Tab) { Nav.tab = i }, Alignment.Center) { T(n, 13, 700, if (on && i == 3) Ink else White, max = 1, fixed = true) }
     }
 }
 
@@ -149,7 +162,6 @@ private fun section(s: Scr?): Sec = when (s) {
     is Scr.TaskView -> TaskScreen(s.id)
     is Scr.DelayTask -> DelayScreen(s.id)
     Scr.Evening -> EveningScreen()
-    Scr.Calendar -> CalendarScreen()
     Scr.Routine -> RoutineScreen()
     Scr.Background -> BackgroundScreen()
     is Scr.CourseMarks -> CourseMarksScreen(s.id)

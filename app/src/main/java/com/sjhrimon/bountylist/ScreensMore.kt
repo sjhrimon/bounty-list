@@ -57,7 +57,7 @@ private fun balance(b: Long) = when { b > 0 -> "owes me ${Rules.taka(b)}"; b < 0
 @Composable fun PersonScreen(name: String) {
     val p = Store.data.people.firstOrNull { it.name == name }; var del by remember { mutableStateOf<Entry?>(null) }
     if (p == null) { LaunchedEffect(Unit) { Nav.back() }; return }
-    Page(p.name, { Nav.back() }, { Btn("Add entry", Ink, modifier = Modifier.fillMaxWidth()) { Nav.go(Scr.MoneyAdd(p.name)) } }) {
+    Page(p.name, { Nav.back() }, { Btn("Add entry", modifier = Modifier.fillMaxWidth()) { Nav.go(Scr.MoneyAdd(p.name)) } }) {
         Title(balance(p.balance).replaceFirstChar { it.uppercase() }, 22)
         Card { p.entries.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id }).forEach { e ->
             EntryRow(e, Modifier.clickable { del = e })

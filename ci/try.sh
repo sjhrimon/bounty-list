@@ -18,9 +18,9 @@ if hits: a=sorted(hits)[0][1]; print((a[0]+a[2])//2,(a[1]+a[3])//2)
 PY
   [ -s /tmp/xy ]; }
 tap(){ # scrolls down a few times if needed
-  for i in 1 2 3 4 5; do if find1 "$1" "$2"; then adb shell input tap $(cat /tmp/xy); echo "tapped $1"; sleep 1.3; return; fi
-    [ $i = 5 ] || { adb shell input swipe 540 1200 540 650 300; sleep .8; }; done; echo "NOT FOUND: $1"; }
-has(){ if find1 "$1"; then echo "PASS shows: $1"; else echo "FAIL does not show: $1"; fi; }
+  for i in 1 2 3 4 5 6 7 8 9; do if find1 "$1" "$2"; then adb shell input tap $(cat /tmp/xy); echo "tapped $1"; sleep 1.3; return; fi
+    [ $i = 9 ] || { adb shell input swipe 540 1250 540 600 300; sleep .8; }; done; echo "NOT FOUND: $1"; }
+has(){ for i in 1 2 3 4; do find1 "$1" && { echo "PASS shows: $1"; return; }; adb shell input swipe 540 1250 540 600 300; sleep .8; done; echo "FAIL does not show: $1"; }
 typ(){ tap "$1"; adb shell input text "$2"; sleep .8; adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent 4; sleep .8; }
 back(){ adb shell input keyevent 4; sleep 1.2; }
 see(){ adb shell run-as $P cat files/data.json > /tmp/now.json; python3 ci/check.py "$1"; }
@@ -38,14 +38,19 @@ start; adb shell input keyevent 3; adb reboot; sleep 5; T=180 adb wait-for-devic
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
 echo "phone is back at $(adb shell date)"; sleep 20; adb shell dumpsys alarm | grep -m1 -A3 "walarm.*$P"
 adb shell cmd statusbar expand-notifications
-for i in $(seq 1 16); do find1 "Reminder after restart" && break; sleep 8; done
+for i in $(seq 1 16); do find1 "Reminder after restart" && break; sleep 8; done; 
 echo "looked at $(adb shell date)"; has "Reminder after restart"; shot 05-after-reboot 1; adb shell cmd statusbar collapse
 echo "--- example data, saved in the format of version 1.0"
 adb shell am force-stop $P; python3 ci/example.py > /tmp/data.json; adb push /tmp/data.json /data/local/tmp/data.json; adb shell chmod 644 /data/local/tmp/data.json
 adb shell run-as $P cp /data/local/tmp/data.json files/data.json; start; shot 10-bounties
 adb shell input swipe 540 1700 540 500 300; shot 11-bounties-more 1
 adb shell am force-stop $P; start
-tap "Add a bounty"; shot 12-calendar; tap "Next month"; shot 13-january 1; tap "Previous month"; tap "Add a task on this day"; shot 14-new
+D2=$(date -d '+2 days' '+%a %-d %b'); D1=$(date -d '+1 day' '+%a %-d %b'); MO=$(date '+%B')
+[ "$(date -d '+2 days' +%m)" = "$(date +%m)" ] && { tap "$D2,"; has "$D2, 3 bounties"; has "Thesis draft"; has "OS lab report"; has "AI quiz"; shot 12-picked-day 1; has "Add a bounty on this day"; }
+adb shell am force-stop $P; start; tap "Next month"; shot 13-next-month 1; tap "Previous month"; has "$MO"; has "$(date '+%a %-d %b'), 2 bounties"
+tap "Refresh"; shot 13-refreshed 0; has "Updated"; tap "What do the icons"; shot 13-icons 1; tap "Hide icon"
+adb shell settings put system font_scale 1.3; sleep 3; adb shell am force-stop $P; start; shot 14-big-text; adb shell settings put system font_scale 1.0; sleep 2; adb shell am force-stop $P; start
+tap "Add a bounty" x; shot 14-new
 typ "What do you need to do?" "Lab%sreport"; tap "Report" x; tap "CSE324" x; tap "Add to the list"; shot 15-added; see added
 tap "OS assignment"; shot 16-task; tap "Delay or remove"; tap "Delay to"; see note-needed; typ "Note (needed)" "Was%ssick"; shot 17-delay 1; tap "Delay to"; see delayed
 tap "OS quiz 3"; tap "Done" x; see quiz-done
@@ -63,7 +68,7 @@ adb shell run-as $P cat files/data.json > /tmp/before.json
 tap "To-do" x; tap "Delete: Buy a gift"; tap "Delete" x; tap "More" x; tap "Backup"; tap "Restore from a backup"; sleep 3; shot 33-pick 1; tap "bounty-list-backup"; sleep 2; tap "Restore" x; sleep 1; shot 34-restored; see restored; back
 echo "--- home screen board"
 adb shell am force-stop $P; start; tap "More" x; tap "Board" x; sleep 5; tap "Add automatically"; find1 "Add to home screen" && tap "Add to home screen"; sleep 2; adb shell input keyevent 3; shot 40-board 5
-tap "Mark done: Prepare"; shot 41-board-done 4; see board-done
+tap "Refresh"; sleep 2; tap "Mark done: Prepare"; shot 41-board-done 4; see board-done
 echo "--- alarm on a locked phone"
 start; tap "More" x; tap "Phone setup"; shot 42-setup; tap "Test the alarm"; adb shell input keyevent 26; sleep 20; shot 43-alarm; tap "Done" x; see test-gone
 echo "--- release build"
