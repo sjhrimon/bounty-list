@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sjhrimon.bountylist.core.Rules
 import java.time.LocalDate
@@ -31,31 +32,35 @@ private fun balance(b: Long) = when { b > 0 -> "owes me ${Rules.taka(b)}"; b < 0
 
 @Composable fun MoneyTab() {
     val p = Store.data.people
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 18.dp), Arrangement.spacedBy(10.dp)) {
-            Title("Money")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(Triple("They owe me", p.filter { it.balance > 0 }.sumOf { it.balance }, Ink), Triple("I owe", p.filter { it.balance < 0 }.sumOf { it.balance }, Red)).forEach { (n, v, bg) ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(bg).padding(16.dp, 13.dp)) { T(n, 15, 700, Slip); Title(Rules.taka(v), if (Rules.taka(v).length > 9) 18 else 24, Slip) }
-                }
+    Section(Sec.Money, 10.dp) {
+        Heading("Money", "Account book") { RoundAdd("Add money entry") { Nav.go(Scr.MoneyAdd()) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(Triple("They owe me", p.filter { it.balance > 0 }.sumOf { it.balance }, true), Triple("I owe", p.filter { it.balance < 0 }.sumOf { it.balance }, false)).forEach { (n, v, gold) ->
+                Column(Modifier.weight(1f).height(110.dp).koban(gold), Arrangement.Center, Alignment.CenterHorizontally) { val t = Rules.taka(v); T(n, 14, 900, if (gold) Ink else White); Title(t, if (t.length > 11) 13 else if (t.length > 8) 17 else 22, if (gold) Ink else White) }
             }
-            if (p.isEmpty()) Card { T("No entries yet", 18, 900); T("Add who owes whom. Each person gets one account.", 15, 500) }
-            p.sortedByDescending { Math.abs(it.balance) }.forEach { x -> Card(click = { Nav.go(Scr.PersonView(x.name)) }) { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(x.name, 17, 900, modifier = Modifier.weight(1f)); T(balance(x.balance), 16, 700, if (x.balance < 0) RedText else Ink) } } }
         }
-        Btn("Add money entry", Red, modifier = Modifier.fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 14.dp)) { Nav.go(Scr.MoneyAdd()) }
+        if (p.isEmpty()) Column(Modifier.fillMaxWidth().bookPage().padding(38.dp, 14.dp, 16.dp, 14.dp)) { T("No entries yet", 18, 900); T("Tap + to write who owes whom. Each person gets one page.", 15, 500) }
+        p.sortedByDescending { Math.abs(it.balance) }.forEach { x ->
+            Column(Modifier.fillMaxWidth().bookPage().clickable { Nav.go(Scr.PersonView(x.name)) }.padding(38.dp, 10.dp, 16.dp, 8.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(x.name, 18, 900, modifier = Modifier.weight(1f).padding(end = 8.dp)); T(balance(x.balance), 15, 900, if (x.balance < 0) RedText else Ink) }
+                x.entries.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id }).take(3).forEach { e -> Box(Modifier.fillMaxWidth().height(1.5.dp).background(Color(0xFFC9A98A))); EntryRow(e) }
+                if (x.entries.size > 3) T("${x.entries.size - 3} more. Tap to see all.", 13, 700, WoodText)
+            }
+        }
     }
+}
+@Composable private fun EntryRow(e: Entry, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).padding(end = 8.dp)) { T(e.note, 15, 700, max = 2); T(dayText(e.date), 12, 700, WoodText) }
+    T((if (e.poisha > 0) "+" else "-") + Rules.taka(e.poisha).drop(3), 16, 900, if (e.poisha > 0) Ink else RedText)
 }
 
 @Composable fun PersonScreen(name: String) {
     val p = Store.data.people.firstOrNull { it.name == name }; var del by remember { mutableStateOf<Entry?>(null) }
     if (p == null) { LaunchedEffect(Unit) { Nav.back() }; return }
-    Page(p.name, { Nav.back() }, { Btn("Add entry", Red, modifier = Modifier.fillMaxWidth()) { Nav.go(Scr.MoneyAdd(p.name)) } }) {
+    Page(p.name, { Nav.back() }, { Btn("Add entry", Ink, modifier = Modifier.fillMaxWidth()) { Nav.go(Scr.MoneyAdd(p.name)) } }) {
         Title(balance(p.balance).replaceFirstChar { it.uppercase() }, 22)
         Card { p.entries.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id }).forEach { e ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { del = e }.padding(vertical = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { T(e.note, 16, 700); T(dayText(e.date), 14, 500, Grey) }
-                T((if (e.poisha > 0) "+" else "-") + Rules.taka(e.poisha).drop(3), 17, 900, if (e.poisha > 0) Ink else RedText)
-            }
+            EntryRow(e, Modifier.clickable { del = e })
         } }
         T("Plus means money that went to ${p.name}, minus means money that came to you. Tap an entry to delete it.", 14, 500, Grey)
         if (p.balance != 0L) Btn("Remind me about this", Color.Transparent, Ink, Modifier.fillMaxWidth(), 48.dp, 16, Ink) { Nav.go(Scr.Edit(null, if (p.balance > 0) "Get ${Rules.taka(p.balance)} from ${p.name}" else "Pay ${Rules.taka(p.balance)} to ${p.name}")) }
@@ -83,21 +88,44 @@ private fun balance(b: Long) = when { b > 0 -> "owes me ${Rules.taka(b)}"; b < 0
 
 @Composable fun MoreTab() {
     val d = Store.data; val ctx = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 18.dp), Arrangement.spacedBy(10.dp)) {
-        Title("More")
-        @Composable fun item(n: String, s: String, click: () -> Unit) = Card(click = click) { T(n, 17, 900); T(s, 14, 500, Grey) }
-        item("Semester setup", "Courses, credits, weekly classes, SGPA goal") { Nav.go(Scr.SemesterSetup) }
-        item("Missed a class today?", "Answer now, without waiting for the evening") { Nav.go(Scr.Evening) }
-        item("Supervisor updates", "What you sent and what they said") { Nav.go(Scr.Supervisor) }
-        item("History", "Finished and removed tasks, with your notes") { Nav.go(Scr.History) }
-        item("Backup", d.lastBackup?.let { "Last saved ${dayText(it)}" } ?: "Not saved yet. A lost phone would lose everything.") { Nav.go(Scr.Backup) }
-        item("Put the board on your home screen", "Adds the task and to-do board") { addBoard(ctx) }
-        item("Phone setup and test", "Stop POCO from blocking reminders") { Nav.go(Scr.PhoneSetup) }
-        item("Evening question: ${minText(d.eveningMin)}", "Only on days with classes. Tap to change the time.") { pickTime(ctx, d.eveningMin) { m -> Store.update { it.copy(eveningMin = m) } } }
-        if (Build.VERSION.SDK_INT >= 30) item("Lock marks and money: ${if (d.lock) "on" else "off"}", "Asks for your fingerprint or PIN") {
-            if (!d.lock && !ctx.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure) Toast.makeText(ctx, "Set a screen lock on your phone first.", Toast.LENGTH_LONG).show()
-            else Store.update { it.copy(lock = !it.lock) }
+    Section(Sec.More, 10.dp) {
+        Heading("More", "Tools and settings")
+        val items = listOf<Triple<String, String, () -> Unit>>(
+            Triple("Supervisor", "What you sent, what they said") { Nav.go(Scr.Supervisor) },
+            Triple("History", "Done and removed") { Nav.go(Scr.History) },
+            Triple("Missed a class?", "Answer now") { Nav.go(Scr.Evening) },
+            Triple("Backup", d.lastBackup?.let { "Saved ${dayText(it)}" } ?: "Not saved yet") { Nav.go(Scr.Backup) },
+            Triple("Background", if (OwnArt.image == null) "Koi, or your own picture" else "Your own picture") { Nav.go(Scr.Background) },
+            Triple("Board", "Put it on the home screen") { addBoard(ctx) },
+            Triple("Phone setup", "Settings and alarm test") { Nav.go(Scr.PhoneSetup) },
+            Triple("Evening question", "${minText(d.eveningMin)}, class days") { pickTime(ctx, d.eveningMin) { m -> Store.update { it.copy(eveningMin = m) } } },
+            Triple("Lock", if (d.lock) "On for marks and money" else "Off. Tap to turn on") {
+                if (Build.VERSION.SDK_INT < 30 || !ctx.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure) Toast.makeText(ctx, "Set a screen lock on your phone first.", Toast.LENGTH_LONG).show()
+                else Auth.ask?.invoke { Store.update { it.copy(lock = !it.lock) } }
+            },
+        )
+        val cloth = listOf(Indigo, RedText, Color(0xFF3E5938), Ink, Color(0xFF6E5118))
+        items.withIndex().chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(14.dp)) {
+                pair.forEach { (i, x) -> Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 122.dp).noren(cloth[i % 5]).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = x.third).padding(12.dp, 26.dp, 12.dp, 36.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
+                    T(x.first, 16, 900, White, align = TextAlign.Center); T(x.second, 13, 700, White, align = TextAlign.Center)
+                } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
+        T("Bounty List ${ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName}", 13, 700, White)
+    }
+}
+
+@Composable fun BackgroundScreen() {
+    val ctx = LocalContext.current; var msg by remember { mutableStateOf("") }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) msg = if (OwnArt.set(ctx, u)) "Done. It's behind every page now." else "Could not open that picture. Try another one." }
+    Page("Background", { Nav.back() }) {
+        T("Use the koi, or any picture from your phone. A tall picture fits best.", 16, 500)
+        Btn("Choose a picture", modifier = Modifier.fillMaxWidth()) { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        if (OwnArt.image != null) Btn("Go back to the koi", Color.Transparent, Ink, Modifier.fillMaxWidth(), border = Ink) { OwnArt.clear(ctx); msg = "The koi are back." }
+        if (msg.isNotEmpty()) T(msg, 16, 900)
+        T("Your picture stays on this phone. It isn't part of the backup.", 14, 500, Grey)
     }
 }
 
@@ -167,7 +195,7 @@ private fun addBoard(ctx: Context) {
         }
         step("4. Test it", "Tap, then lock your phone. The full-screen alarm should open in about 15 seconds.", "Test the alarm") {
             val at = LocalDateTime.now().plusSeconds(15)
-            Store.saveTask(null) { id -> Task(id, "Test alarm", "Personal", null, at, at, listOf(0), "NEVER", true, "If you can see this, reminders work. Tap Done.", at.minusSeconds(15)) }
+            Store.saveTask(null) { id -> Task(id, "Test alarm", Store.TEST, null, at, at, listOf(0), "NEVER", true, "If you can see this, reminders work. Tap Done.", at.minusSeconds(15)) }
             Toast.makeText(ctx, "Lock your phone now", Toast.LENGTH_LONG).show()
         }
         step("5. Board", "Put the task board on your home screen.", "Add the board") { addBoard(ctx) }

@@ -125,16 +125,6 @@ private fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.selectedStat
         }
     }
 
-/** A page with a dark title bar and a close button. */
-@Composable fun Page(title: String, close: () -> Unit, footer: (@Composable () -> Unit)? = null, body: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxSize().background(Paper)) {
-        Row(Modifier.fillMaxWidth().background(Ink).padding(20.dp, 10.dp, 8.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Title(title, 23, Slip, Modifier.weight(1f)); IconBtn("Close", false, click = close)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp, 16.dp), Arrangement.spacedBy(14.dp), content = body)
-        if (footer != null) Box(Modifier.padding(18.dp, 6.dp, 18.dp, 16.dp)) { footer() }
-    }
-
 @Composable fun Ask(title: String, text: String, yes: String, no: String = "Cancel", close: () -> Unit, extra: @Composable ColumnScope.() -> Unit = {}, ok: () -> Unit) =
     Dialog(close) {
         Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Paper).padding(20.dp), Arrangement.spacedBy(12.dp)) {

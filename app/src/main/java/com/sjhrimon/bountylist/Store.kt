@@ -20,6 +20,8 @@ data class Task(
     val reminders: List<Int>, val repeat: String, val high: Boolean, val details: String, val since: LocalDateTime,
     val delays: List<Delay> = emptyList(), val state: String = OPEN, val closedAt: LocalDateTime? = null,
     val closeNote: String = "", val snooze: LocalDateTime? = null, val markPending: Boolean = false,
+    /** First date of a repeating task, so the 31st stays the 31st. */
+    val origin: LocalDateTime = first,
 ) {
     val birthday get() = kind == "Birthday"
     fun reminderTimes(): List<LocalDateTime> =
@@ -55,6 +57,8 @@ data class Course(
         if (f != null) return b + f.value
         val max = filledMax(); return if (max == 0.0) 0.0 else b / max * 100
     }
+    /** Filled floors of the pagoda, out of five. */
+    val floors get() = if (lab) (if ("Total" in parts) 5 else 0) else listOf("Attendance" in parts, quizzes.any { it != null }, "Presentation" in parts || "Assignment" in parts, "Mid" in parts, "Final" in parts).count { it }
     val missingParts get() = PARTS.map { it.first }.filter { it != "Final" && it !in parts } + (if (quizzes.all { it == null }) listOf("Quiz") else emptyList())
 
     companion object { val PARTS = listOf("Attendance" to 7.0, "Presentation" to 8.0, "Assignment" to 5.0, "Mid" to 25.0, "Final" to 40.0) }
@@ -79,6 +83,7 @@ data class AppData(
     fun task(id: Int) = tasks.firstOrNull { it.id == id }
     fun board(today: LocalDate) = open.filter { Rules.onBoard(it.due.toLocalDate(), it.birthday, today) }
         .sortedWith(compareByDescending<Task> { it.high }.thenBy { it.due })
+    fun doneToday(today: LocalDate) = tasks.filter { it.state == Task.DONE && it.closedAt?.toLocalDate() == today }.sortedByDescending { it.closedAt }
     /** To-dos ticked today stay visible until tomorrow. */
     fun visibleTodos(today: LocalDate) = todos.filter { it.doneAt == null || it.doneAt.toLocalDate() == today }.sortedBy { it.doneAt != null }
     fun classesOn(d: LocalDate) = semesterCourses.filter { c -> c.slots.any { it.day == d.dayOfWeek.value } }
@@ -120,11 +125,13 @@ object Store {
         else d.copy(tasks = d.tasks.map { if (it.id == id) make(id) else it })
     }
     private val MARKED = setOf("Quiz", "Assignment", "Mid", "Final", "Presentation")
+    const val TEST = "Test"
     fun done(id: Int) {
         val t = data.task(id)?.takeIf { it.state == Task.OPEN } ?: return
+        if (t.kind == TEST) { update { d -> d.copy(tasks = d.tasks - t, ringing = d.ringing - id) }; Reminders.cancel(app, id); return }
         val now = LocalDateTime.now()
         val closed = t.copy(state = Task.DONE, closedAt = now, snooze = null, markPending = t.kind in MARKED && t.courseId != null)
-        val next = Rules.nextOccurrence(t.first, t.repeat, maxOf(now, t.due))
+        val next = Rules.nextOccurrence(t.origin, t.repeat, maxOf(now, t.due))
         update { d ->
             if (next == null) d.copy(tasks = d.tasks.map { if (it.id == id) closed else it }, ringing = d.ringing - id)
             else d.copy(
@@ -177,7 +184,7 @@ object Store {
             obj("id" to t.id, "name" to t.name, "kind" to t.kind, "course" to t.courseId, "first" to t.first.toString(), "due" to t.due.toString(),
                 "reminders" to arr(t.reminders) { it }, "repeat" to t.repeat, "high" to t.high, "details" to t.details, "since" to t.since.toString(),
                 "delays" to arr(t.delays) { obj("on" to it.on.toString(), "from" to it.from.toString(), "to" to it.to.toString(), "reason" to it.reason, "note" to it.note) },
-                "state" to t.state, "closedAt" to t.closedAt?.toString(), "closeNote" to t.closeNote, "snooze" to t.snooze?.toString(), "markPending" to t.markPending)
+                "state" to t.state, "closedAt" to t.closedAt?.toString(), "closeNote" to t.closeNote, "snooze" to t.snooze?.toString(), "markPending" to t.markPending, "origin" to t.origin.toString())
         },
         "todos" to arr(d.todos) { obj("id" to it.id, "name" to it.name, "doneAt" to it.doneAt?.toString()) },
         "semesters" to arr(d.semesters) { obj("id" to it.id, "name" to it.name) },
@@ -211,7 +218,7 @@ object Store {
                 Task(t.getInt("id"), t.getString("name"), t.getString("kind"), t.intOrNull("course"), t.time("first")!!, t.time("due")!!,
                     (0 until r.length()).map { r.getInt(it) }, t.getString("repeat"), t.getBoolean("high"), t.optString("details"), t.time("since")!!,
                     t.list("delays") { Delay(it.time("on")!!, it.time("from")!!, it.time("to")!!, it.getString("reason"), it.getString("note")) },
-                    t.getString("state"), t.time("closedAt"), t.optString("closeNote"), t.time("snooze"), t.optBoolean("markPending"))
+                    t.getString("state"), t.time("closedAt"), t.optString("closeNote"), t.time("snooze"), t.optBoolean("markPending"), t.time("origin") ?: t.time("first")!!)
             },
             todos = o.list("todos") { Todo(it.getInt("id"), it.getString("name"), it.time("doneAt")) },
             semesters = o.list("semesters") { Semester(it.getInt("id"), it.getString("name")) },

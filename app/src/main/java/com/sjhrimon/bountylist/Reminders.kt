@@ -50,7 +50,7 @@ object Reminders {
     fun schedule(ctx: Context) {
         val d = Store.data; val now = LocalDateTime.now()
         val high = d.open.filter { it.high }.flatMap { it.reminderTimes() }.filter { it.isAfter(now) }.minOrNull()
-        val rest = (d.open.filter { !it.high }.flatMap { it.reminderTimes() } + d.ringing.values +
+        val rest = (d.open.filter { !it.high }.flatMap { it.reminderTimes() } + d.ringing.values + d.open.map { it.due } +
             listOfNotNull(evening(d, now.toLocalDate()), evening(d, now.toLocalDate().plusDays(1))) +
             now.toLocalDate().plusDays(1).atTime(0, 1)).filter { it.isAfter(now) }.min()
         val am = ctx.getSystemService(AlarmManager::class.java)
@@ -105,6 +105,7 @@ object Reminders {
         .setColor(ctx.getColor(R.color.red)).setContentTitle("Did you miss any class today?").setContentText("Tap to answer")
         .setContentIntent(open(ctx, "evening")).setAutoCancel(true).build())
 
+    fun allowed(ctx: Context) = nm(ctx).areNotificationsEnabled()
     fun cancel(ctx: Context, id: Int) = nm(ctx).cancel(id)
 }
 
@@ -126,6 +127,7 @@ class BoardActionActivity : Activity() {
             "done" -> Store.done(id)
             "todo" -> Store.toggleTodo(id)
             null -> {}
+            "addtodo" -> startActivity(Intent(this, MainActivity::class.java).putExtra("open", "todo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             else -> startActivity(Intent(this, MainActivity::class.java).putExtra("open", what).putExtra("id", id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }

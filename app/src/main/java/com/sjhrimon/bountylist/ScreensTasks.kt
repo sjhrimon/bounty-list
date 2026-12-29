@@ -1,6 +1,9 @@
 package com.sjhrimon.bountylist
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,6 +14,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -25,6 +30,7 @@ import com.sjhrimon.bountylist.core.Rules
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
@@ -47,86 +53,156 @@ fun defaultReminders(kind: String): Set<Int> = when (kind) {
         }
     }
 
-@Composable fun TaskRow(t: Task) {
-    val fg = if (t.high) Slip else Ink; val late = !t.birthday && t.due.isBefore(LocalDateTime.now())
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).background(if (t.high) Red else Slip).clickable { Nav.go(Scr.TaskView(t.id)) }.padding(4.dp, 6.dp, 14.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Tick("Mark done: ${t.name}", false, fg) { Store.done(t.id) }
-        Column(Modifier.weight(1f).padding(start = 2.dp)) {
-            T(t.name, 16, 700, fg, max = 2)
-            val sub = listOfNotNull(dueText(t.due, t.birthday), Store.data.course(t.courseId)?.code, if (t.delays.isNotEmpty()) "delayed ${t.delays.size}x" else null)
-            T(sub.joinToString(", "), 13, 700, if (t.high) Slip else if (late) RedText else Grey)
+/** One task on its roofed notice board. */
+@Composable fun TaskBoard(t: Task) {
+    val done = t.state == Task.DONE; val fg = if (t.high) White else Ink; val late = !done && !t.birthday && t.due.isBefore(LocalDateTime.now())
+    Row(Modifier.fillMaxWidth().noticeBoard(t.high).clickable { Nav.go(Scr.TaskView(t.id)) }.padding(17.dp, 24.dp, 12.dp, 13.dp).heightIn(min = 52.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        KindIcon(t.kind, 30.dp, fg)
+        Column(Modifier.weight(1f)) {
+            T(t.name, 16, 900, fg, max = 2)
+            val days = ChronoUnit.DAYS.between(LocalDate.now(), t.due.toLocalDate())
+            val sub = if (done) listOf("Done today") else listOfNotNull(if (days in 2..60 && !t.birthday) "In $days days, ${dayText(t.due.toLocalDate())}" else dueText(t.due, t.birthday), Store.data.course(t.courseId)?.code, if (t.delays.isNotEmpty()) "delayed ${t.delays.size}x" else null)
+            T(sub.joinToString(", "), 13, 700, if (t.high) White else if (late) RedText else WoodText, max = 2)
         }
-        val days = ChronoUnit.DAYS.between(LocalDate.now(), t.due.toLocalDate())
-        if (days > 1) T("$days days", 14, 900, fg, Modifier.padding(start = 8.dp))
+        if (done) Box(Modifier.size(50.dp).rotate(-12f).border(3.dp, if (t.high) White else RedText, RoundedCornerShape(8.dp)), Alignment.Center) { T("Done", 14, 900, if (t.high) White else RedText) }
+        else Tick("Mark done: ${t.name}", false, fg) { Store.done(t.id) }
     }
+}
+
+@Composable fun Head(name: String, right: String = "") = Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    Box(Modifier.clip(RoundedCornerShape(3.dp)).background(Ink).padding(11.dp, 4.dp)) { T(name, 15, 900, White) }
+    if (right.isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(3.dp)).background(Ink).padding(11.dp, 4.dp)) { T(right, 14, 700, White) }
 }
 
 @Composable fun BountiesTab() {
-    val d = Store.data; val today = LocalDate.now(); val open = d.open
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(206.dp)) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) { Water(Modifier.fillMaxWidth().height(118.dp).align(Alignment.BottomCenter).offset(y = 52.dp)) }
-            Koi(Modifier.fillMaxSize().padding(top = 4.dp))
-        }
-        Row(Modifier.fillMaxWidth().background(Ink).padding(20.dp, 6.dp, 12.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Title("Bounty List", 25, Slip, Modifier.weight(1f)); IconBtn("Add a bounty", true, Red) { Nav.go(Scr.Edit(null)) }
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 12.dp), Arrangement.spacedBy(8.dp)) {
-            if (!d.setupSeen) Card(bg = Ink, click = { Nav.go(Scr.PhoneSetup) }) { T("Set up your phone first", 17, 900, Slip); T("Two minutes, so POCO doesn't block your reminders.", 14, 500, Slip) }
-            if (open.isEmpty() && d.visibleTodos(today).isEmpty()) Card { T("Nothing here yet", 18, 900); T("Tap + to add your first task or to-do.", 15, 500) }
-            @Composable fun group(name: String, date: String, l: List<Task>) { if (l.isNotEmpty()) { Head(name, date); l.forEach { key(it.id) { TaskRow(it) } } } }
-            val day = { t: Task -> t.due.toLocalDate() }
-            group("Late", "", open.filter { day(it) < today })
-            group("Today", dayText(today), open.filter { day(it) == today })
-            val todos = d.visibleTodos(today)
-            if (todos.isNotEmpty()) {
-                Head("To-do", "")
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Slip)) {
-                    todos.forEach { x -> key(x.id) { Row(Modifier.fillMaxWidth().padding(4.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Tick((if (x.doneAt == null) "Mark done: " else "Undo: ") + x.name, x.doneAt != null, Ink, true) { Store.toggleTodo(x.id) }
-                        T(x.name, 16, 500, if (x.doneAt == null) Ink else Grey, Modifier.weight(1f).padding(vertical = 10.dp), strike = x.doneAt != null)
-                        Box(Modifier.heightIn(min = 46.dp).clickable(role = Role.Button) { Store.deleteTodo(x.id) }.padding(horizontal = 12.dp), Alignment.Center) { T("Delete", 13, 700, Grey) }
-                    } } }
-                }
+    val d = Store.data; val today = LocalDate.now(); val open = d.open; val ctx = LocalContext.current
+    val n = d.board(today).size; val done = d.doneToday(today)
+    Section(Sec.Bounties, 7.dp) {
+        Heading("Bounties", "${dayText(today)}, " + (if (n == 0) "nothing today" else "$n today")) { RoundAdd("Add a bounty") { Nav.go(Scr.Calendar) } }
+        if (!Reminders.allowed(ctx)) Card(bg = Ink, click = { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }) { T("Notifications are off", 17, 900, White); T("You won't get any reminders. Tap to turn them on.", 14, 500, White) }
+        if (!d.setupSeen) Card(bg = Ink, click = { Nav.go(Scr.PhoneSetup) }) { T("Set up your phone first", 17, 900, White); T("Two minutes, so POCO doesn't block your reminders.", 14, 500, White) }
+        if (open.isEmpty() && done.isEmpty()) Card { T("No tasks yet", 18, 900); T("Tap + to pick a day and add your first task.", 15, 500) }
+        @Composable fun group(name: String, date: String, l: List<Task>) { if (l.isNotEmpty()) { Head(name, date); l.forEach { key(it.id) { TaskBoard(it) } } } }
+        val day = { t: Task -> t.due.toLocalDate() }
+        group("Late", "", open.filter { day(it) < today })
+        group("Today", dayText(today), open.filter { day(it) == today })
+        group("Tomorrow", dayText(today.plusDays(1)), open.filter { day(it) == today.plusDays(1) })
+        group("Next 7 days", "", open.filter { day(it) > today.plusDays(1) && day(it) <= today.plusDays(7) })
+        group("Later", "", open.filter { day(it) > today.plusDays(7) })
+        group("Done today", "", done)
+    }
+}
+
+private val PAPERS = listOf(Color(0xFFF6F1E6), Color(0xFFF3D9CF), Color(0xFFDDE6CB), Color(0xFFF1E2B4))
+
+/** Wish papers hanging from bamboo. */
+@Composable fun TodoTab() {
+    val list = Store.data.visibleTodos(LocalDate.now()); var del by remember { mutableStateOf<Todo?>(null) }
+    Section(Sec.Todo, 0.dp) {
+        Heading("To-do", "${list.count { it.doneAt == null }} left") { RoundAdd("Add a to-do") { Nav.addTodo = true } }
+        if (list.isEmpty()) Card { T("No wishes hanging", 18, 900); T("Tap + to add something small, with no date.", 15, 500) }
+        list.chunked(3).forEach { row ->
+            Pole()
+            Row(Modifier.fillMaxWidth().offset(y = (-8).dp).padding(bottom = 6.dp), Arrangement.spacedBy(11.dp)) {
+                row.forEach { x -> key(x.id) { Paper(x, Modifier.weight(1f)) { del = x } } }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
-            group("Tomorrow", dayText(today.plusDays(1)), open.filter { day(it) == today.plusDays(1) })
-            group("Next 7 days", "", open.filter { day(it) > today.plusDays(1) && day(it) <= today.plusDays(7) })
-            group("Later", "", open.filter { day(it) > today.plusDays(7) })
+        }
+    }
+    del?.let { x -> Ask("Delete this?", x.name, "Delete", close = { del = null }) { del = null; Store.deleteTodo(x.id) } }
+    if (Nav.addTodo) {
+        var text by remember { mutableStateOf("") }
+        Ask("New to-do", "", "Add", close = { Nav.addTodo = false }, extra = { Field("What do you need to do?", text, "Type here", 2) { text = it } }) { if (text.isNotBlank()) { Store.addTodo(text.trim()); Nav.addTodo = false } }
+    }
+}
+
+@Composable private fun Paper(x: Todo, modifier: Modifier, delete: () -> Unit) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    val done = x.doneAt != null
+    Canvas(Modifier.size(12.dp, 20.dp)) { drawLine(Red, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), 2.4.dp.toPx()); drawCircle(Red, 3.6.dp.toPx(), Offset(size.width / 2, 5.dp.toPx())) }
+    Column(Modifier.fillMaxWidth().rotate(listOf(-1.4f, 1f, -.5f, 1.3f)[x.id % 4]).heightIn(min = 146.dp).clip(RoundedCornerShape(2.dp)).background(PAPERS[x.id % 4]).clickable(role = Role.Checkbox) { Store.toggleTodo(x.id) }.padding(9.dp, 14.dp, 4.dp, 2.dp), Arrangement.SpaceBetween) {
+        T(x.name, if (x.name.length > 40) 14 else 16, 700, if (done) Grey else Ink, Modifier.fillMaxWidth().padding(end = 5.dp), max = 6, align = TextAlign.Center, strike = done)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Tick((if (done) "Undo: " else "Mark done: ") + x.name, done, Red, true) { Store.toggleTodo(x.id) }
+            Box(Modifier.size(42.dp).clickable(role = Role.Button, onClick = delete).semantics { contentDescription = "Delete: ${x.name}" }, Alignment.Center) { Canvas(Modifier.size(11.dp)) { val s = size.width; val w = 2.dp.toPx(); drawLine(Grey, Offset(0f, 0f), Offset(s, s), w); drawLine(Grey, Offset(s, 0f), Offset(0f, s), w) } }
         }
     }
 }
 
-@Composable fun Head(name: String, right: String) = Row(Modifier.fillMaxWidth().padding(2.dp, 6.dp, 2.dp, 0.dp), Arrangement.SpaceBetween, Alignment.Bottom) { T(name, 18, 900); T(right, 14, 700, Grey) }
+/** Pick a day first; days that have something show small icons. */
+@Composable fun CalendarScreen() {
+    val today = LocalDate.now(); var month by remember { mutableStateOf(YearMonth.from(today)) }; var day by remember { mutableStateOf(today) }
+    val by = Store.data.open.groupBy { it.due.toLocalDate() }; val names = listOf("Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri")
+    Backdrop(Sec.Bounties) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(12.dp, 14.dp), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Plate("Pick a day", size = 22); IconBtn("Close", false, Ink) { Nav.back() } }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(Wood).border(3.dp, WoodEdge, RoundedCornerShape(5.dp))) {
+                Row(Modifier.fillMaxWidth().background(Ink).padding(4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Arrow("Previous month", true) { month = month.minusMonths(1) }
+                    Title(month.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + " ${month.year}", 20, White)
+                    Arrow("Next month", false) { month = month.plusMonths(1) }
+                }
+                Column(Modifier.padding(8.dp), Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) { names.forEach { T(it, 13, 900, WoodText, Modifier.weight(1f), align = TextAlign.Center) } }
+                    val lead = (month.atDay(1).dayOfWeek.value + 1) % 7
+                    (List<Int?>(lead) { null } + (1..month.lengthOfMonth())).chunked(7).forEach { week ->
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+                            week.forEach { n -> if (n == null) Spacer(Modifier.weight(1f)) else {
+                                val dt = month.atDay(n); val on = dt == day; val l = by[dt].orEmpty(); val s = RoundedCornerShape(6.dp)
+                                Column(Modifier.weight(1f).height(52.dp).clip(s).background(if (on) Red else Color(0xFFFBF3E0)).then(if (dt == today) Modifier.border(2.dp, Red, s) else Modifier).clickable(role = Role.Button) { day = dt }
+                                    .semantics { contentDescription = "${dayText(dt)}, ${l.size} tasks" }.padding(top = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    T("$n", 15, 900, if (on) White else if (dt < today) Grey else Ink)
+                                    Row { l.take(2).forEach { KindIcon(it.kind, 18.dp, if (on) White else if (it.high) RedText else Ink) }; if (l.size > 2) T("+", 12, 900, if (on) White else Ink) }
+                                }
+                            } }
+                            repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(Slip).padding(14.dp, 10.dp)) {
+                T(dayText(day), 17, 900); val l = by[day].orEmpty()
+                if (l.isEmpty()) T("Nothing on this day.", 15, 500, Grey, Modifier.padding(vertical = 6.dp))
+                l.forEach { t -> Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable { Nav.go(Scr.TaskView(t.id)) }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { KindIcon(t.kind, 25.dp, if (t.high) RedText else Ink); T(t.name, 16, 900, modifier = Modifier.weight(1f), max = 2); T(if (t.birthday) "All day" else timeText(t.due.toLocalTime()), 14, 700) } }
+                Btn(if (day < today) "This day has passed" else "Add a task on this day", Red, White, Modifier.fillMaxWidth().padding(top = 6.dp), 50.dp, 16, on = day >= today) { Nav.go(Scr.Edit(null, date = day)) }
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(Ink).padding(14.dp, 11.dp), Arrangement.spacedBy(8.dp)) {
+                KINDS.chunked(3).forEach { r -> Row(Modifier.fillMaxWidth()) { r.forEach { k -> Row(Modifier.weight(1f), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { KindIcon(k, 19.dp, White); T(k, 12, 700, White, max = 1) } } } }
+            }
+        }
+    }
+}
+
+@Composable private fun Arrow(label: String, left: Boolean, click: () -> Unit) = Box(Modifier.size(46.dp).clickable(role = Role.Button, onClick = click).semantics { contentDescription = label }, Alignment.Center) {
+    Canvas(Modifier.size(9.dp, 16.dp)) { val w = 3.dp.toPx(); val a = if (left) size.width else 0f; val b = size.width - a; drawLine(White, Offset(a, 0f), Offset(b, size.height / 2), w, androidx.compose.ui.graphics.StrokeCap.Round); drawLine(White, Offset(b, size.height / 2), Offset(a, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round) }
+}
 
 @Composable fun EditScreen(s: Scr.Edit) {
     val ctx = LocalContext.current; val old = s.id?.let { Store.data.task(it) }
-    var todo by remember { mutableStateOf(s.todo) }
     var name by remember { mutableStateOf(old?.name ?: s.name) }
     var kind by remember { mutableStateOf(old?.kind ?: s.kind) }
     var course by remember { mutableStateOf(old?.courseId) }
-    var date by remember { mutableStateOf(old?.due?.toLocalDate() ?: LocalDate.now()) }
-    var min by remember { mutableIntStateOf(old?.due?.let { it.hour * 60 + it.minute } ?: minOf(23 * 60, (LocalDateTime.now().hour + 2) * 60)) }
+    var date by remember { mutableStateOf(old?.due?.toLocalDate() ?: s.date ?: LocalDate.now()) }
+    var min by remember { mutableIntStateOf(old?.due?.let { it.hour * 60 + it.minute } ?: if (s.date != null && s.date > LocalDate.now()) 9 * 60 else minOf(23 * 60, (LocalDateTime.now().hour + 2) * 60)) }
     var remind by remember { mutableStateOf(old?.reminders?.toSet() ?: defaultReminders(kind)) }
     var touched by remember { mutableStateOf(old != null) }
     var repeat by remember { mutableStateOf(old?.repeat ?: "NEVER") }
     var high by remember { mutableStateOf(old?.high ?: false) }
     var details by remember { mutableStateOf(old?.details ?: "") }
-    val due = Rules.at(date, min); val past = !todo && old == null && due.isBefore(LocalDateTime.now())
-    Page(if (old == null) "New bounty" else "Edit", { Nav.back() }, {
+    val due = Rules.at(date, min); val past = old == null && due.isBefore(LocalDateTime.now())
+    Page(if (old == null) "New task" else "Edit", { Nav.back() }, {
         Btn(if (old == null) "Add to the list" else "Save", modifier = Modifier.fillMaxWidth(), on = name.isNotBlank() && !past) {
-            if (todo) Store.addTodo(name.trim()) else Store.saveTask(old?.id) { id ->
+            Store.saveTask(old?.id) { id ->
                 val now = LocalDateTime.now(); val c = course.takeIf { kind != "Personal" && kind != "Birthday" }
-                old?.copy(name = name.trim(), kind = kind, courseId = c, due = due, first = if (old.delays.isEmpty()) due else old.first, reminders = remind.sorted(), repeat = repeat, high = high, details = details.trim(), since = if (due == old.due) old.since else now)
+                old?.copy(name = name.trim(), kind = kind, courseId = c, due = due, first = if (old.delays.isEmpty()) due else old.first, reminders = remind.sorted(), repeat = repeat, high = high, details = details.trim(), since = if (due == old.due) old.since else now, origin = if (due == old.due) old.origin else due)
                     ?: Task(id, name.trim(), kind, c, due, due, remind.sorted(), repeat, high, details.trim(), now)
             }
-            Nav.back()
+            Nav.back(); if (old == null && Nav.stack.lastOrNull() == Scr.Calendar) Nav.back()
         }
     }) {
-        if (old == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("Task with a date", !todo, Red, Modifier.weight(1f)) { todo = false }; Chip("Simple to-do", todo, Red, Modifier.weight(1f)) { todo = true } }
-        Field(if (kind == "Birthday" && !todo) "Whose birthday?" else "What do you need to do?", name, "Type here") { name = it }
-        if (!todo) {
+        Field(if (kind == "Birthday") "Whose birthday?" else "What do you need to do?", name, "Type here") { name = it }
+        run {
             T("Type", 15, 900)
-            Chips(KINDS, { it == kind }) { k ->
+            KindChips(kind) { k ->
                 kind = k; if (!touched) remind = defaultReminders(k)
                 if (k == "Birthday") { repeat = "YEARLY"; min = 9 * 60 } else if (repeat == "YEARLY") repeat = "NEVER"
             }
@@ -208,33 +284,39 @@ fun defaultReminders(kind: String): Set<Int> = when (kind) {
     if (ask) Ask("Remove it?", "\"${t.name}\" leaves your list. You can find it in More, History.", "Remove", close = { ask = false }) { Store.remove(id, note.trim()); Nav.stack.removeAll { it is Scr.TaskView || it is Scr.DelayTask } }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun KindChips(kind: String, click: (String) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    KINDS.forEach { k -> val on = k == kind; Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Ink else Slip).clickable(role = Role.RadioButton) { click(k) }.padding(11.dp, 8.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { KindIcon(k, 22.dp, if (on) White else Ink); T(k, 15, 700, if (on) White else Ink) } }
+}
+
 @Composable fun EveningScreen() {
-    val d = Store.data; val today = LocalDate.now(); val planned = d.classesOn(today)
+    val ctx = LocalContext.current; val d = Store.data; val today = LocalDate.now(); val planned = d.classesOn(today)
     var missed by remember { mutableStateOf(d.semesterCourses.filter { today in it.missed }.map { it.id }.toSet()) }
     var all by remember { mutableStateOf(planned.isEmpty()) }
     fun save(m: Set<Int>) {
         Store.update { x -> x.copy(eveningDone = today, courses = x.courses.map { c -> if (c.semesterId != x.activeSemester) c else c.copy(missed = if (c.id in m) (c.missed - today) + today else c.missed - today) }) }
-        Nav.back()
+        Reminders.cancel(ctx, Reminders.EVENING_ID); Nav.back()
     }
-    Column(Modifier.fillMaxSize().background(Ink)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp, 28.dp), Arrangement.spacedBy(12.dp)) {
-            T(dayText(today), 16, 700, Slip); Title("Did you miss any class?", 32, Slip)
-            T(if (d.semesterCourses.isEmpty()) "Add your courses in More, Semester setup." else "Tap the ones you missed. Leave out a class that was cancelled.", 16, 500, Slip)
+    Backdrop(Sec.Academic) { Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 14.dp), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 70.dp), Arrangement.SpaceBetween, Alignment.Bottom) { Plate("Did you miss any class?", dayText(today), 23, Modifier.weight(1f, false)); Spacer(Modifier.width(10.dp)); IconBtn("Close", false, Ink) { Nav.back() } }
+            Card(bg = Ink) { T(if (d.semesterCourses.isEmpty()) "Add your courses in Academic first." else if (planned.isEmpty()) "Your routine has no class today. Tap a course if you missed one anyway." else "Tap the ones you missed. Leave out a class that was cancelled.", 15, 500, White) }
             (if (all) d.semesterCourses else planned).forEach { c ->
-                val m = c.id in missed; val fg = if (m) Slip else Ink
-                Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).clip(RoundedCornerShape(16.dp)).background(if (m) Red else Slip).clickable(role = Role.Checkbox) { missed = if (m) missed - c.id else missed + c.id }.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                val m = c.id in missed; val fg = if (m) White else Ink
+                Row(Modifier.fillMaxWidth().then(if (m) Modifier.background(Red) else Modifier).shojiOrMissed(m).clickable(role = Role.Checkbox) { missed = if (m) missed - c.id else missed + c.id }.padding(16.dp, 14.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(2.dp)).background(if (m) Red else Color(0xFFFFFDF6)).padding(8.dp, 5.dp)) {
                         T(c.name, 17, 900, fg); val s = c.slots.filter { it.day == today.dayOfWeek.value }.joinToString(" and ") { minText(it.start) }
                         T(listOf(s, "missed ${c.missed.count { it != today }} before").filter { it.isNotEmpty() }.joinToString(", "), 14, 700, fg)
                     }
-                    T(if (m) "Missed" else "Not missed", 15, 900, fg)
+                    Box(Modifier.padding(start = 8.dp).clip(RoundedCornerShape(2.dp)).background(if (m) RedEdge else Indigo).padding(9.dp, 6.dp)) { T(if (m) "Missed" else "Not missed", 14, 900, White) }
                 }
             }
-            if (!all && d.semesterCourses.size > planned.size) Btn("I had an extra class", Ink, Slip, Modifier.fillMaxWidth(), 48.dp, 16) { all = true }
+            if (!all && d.semesterCourses.size > planned.size) Btn("I had an extra class", Ink, White, Modifier.fillMaxWidth(), 48.dp, 16) { all = true }
         }
-        Row(Modifier.padding(20.dp, 8.dp, 20.dp, 20.dp), Arrangement.spacedBy(10.dp)) {
-            Btn("Missed none", Ink, Slip, Modifier.weight(1f), border = Slip) { save(emptySet()) }
+        Row(Modifier.padding(16.dp, 8.dp, 16.dp, 16.dp), Arrangement.spacedBy(10.dp)) {
+            Btn("Missed none", Ink, White, Modifier.weight(1f), border = Slip) { save(emptySet()) }
             Btn("Save", Slip, Ink, Modifier.weight(1f)) { save(missed) }
         }
-    }
+    } }
 }
+private fun Modifier.shojiOrMissed(m: Boolean) = if (m) this else this.shoji(false)

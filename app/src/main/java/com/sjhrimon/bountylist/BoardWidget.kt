@@ -28,9 +28,9 @@ class BoardWidget : AppWidgetProvider() {
         }
         private fun views(ctx: Context, id: Int) = RemoteViews(ctx.packageName, R.layout.board).apply {
             val today = LocalDate.now(); val n = Store.data.board(today).size
-            setTextViewText(R.id.date, dayText(today)); setTextViewText(R.id.count, if (n == 0) "No tasks today" else "Tasks today: $n")
+            setTextViewText(R.id.date, dayText(today) + (if (n == 0) "" else if (n == 1) ", 1 task" else ", $n tasks"))
+            val own = OwnArt.forBoard(ctx); if (own != null) setImageViewBitmap(R.id.art, own) else setImageViewResource(R.id.art, R.drawable.board_art)
             setRemoteAdapter(R.id.list, Intent(ctx, BoardService::class.java).setData(Uri.parse("board://$id")))
-            setEmptyView(R.id.list, R.id.empty)
             setOnClickPendingIntent(R.id.add, Reminders.open(ctx, "add"))
             setOnClickPendingIntent(R.id.head, Reminders.open(ctx, "home"))
             setPendingIntentTemplate(R.id.list, PendingIntent.getActivity(ctx, 5, Intent(ctx, BoardActionActivity::class.java)
@@ -48,22 +48,27 @@ class BoardService : RemoteViewsService() {
         override fun onDestroy() {}
         override fun onDataSetChanged() {
             Store.init(ctx); val d = Store.data; val today = LocalDate.now(); val todos = d.visibleTodos(today)
-            rows = d.board(today) + (if (todos.isEmpty()) emptyList() else listOf<Any>("To-do") + todos)
+            rows = d.board(today) + listOf<Any>("To-do") + todos
         }
         override fun getCount() = rows.size
         override fun getViewTypeCount() = 3
         override fun getLoadingView(): RemoteViews? = null
         override fun hasStableIds() = true
         override fun getItemId(p: Int): Long = when (val r = rows.getOrNull(p)) { is Task -> r.id.toLong(); is Todo -> r.id.toLong(); else -> -1L }
+        private fun icon(k: String) = when (k) {
+            "Quiz" -> R.drawable.k_quiz; "Assignment" -> R.drawable.k_assignment; "Mid" -> R.drawable.k_mid; "Final" -> R.drawable.k_final; "Presentation" -> R.drawable.k_presentation
+            "Report" -> R.drawable.k_report; "Thesis" -> R.drawable.k_thesis; "Birthday" -> R.drawable.k_birthday; else -> R.drawable.k_personal
+        }
         private fun act(what: String, id: Int) = Intent().putExtra("do", what).putExtra("id", id)
 
         override fun getViewAt(p: Int): RemoteViews = when (val r = rows.getOrNull(p)) {
             is Task -> RemoteViews(ctx.packageName, R.layout.board_task).apply {
                 val late = r.due.isBefore(java.time.LocalDateTime.now())
                 val fg = ctx.getColor(if (r.high) R.color.slip else R.color.ink)
-                setInt(R.id.row, "setBackgroundResource", if (r.high) R.drawable.slip_red else R.drawable.slip)
+                setInt(R.id.face, "setBackgroundResource", if (r.high) R.drawable.wood_red else R.drawable.wood)
+                setImageViewResource(R.id.kind, icon(r.kind)); setInt(R.id.kind, "setColorFilter", fg)
                 setTextViewText(R.id.name, r.name); setTextColor(R.id.name, fg)
-                setTextViewText(R.id.time, dueText(r.due, r.birthday)); setTextColor(R.id.time, if (r.high) fg else ctx.getColor(if (late && !r.birthday) R.color.red_text else R.color.grey_text))
+                setTextViewText(R.id.time, dueText(r.due, r.birthday)); setTextColor(R.id.time, if (r.high) fg else ctx.getColor(if (late && !r.birthday) R.color.red_text else R.color.wood_text))
                 setImageViewResource(R.id.tick, if (r.high) R.drawable.box_light else R.drawable.box_dark)
                 setTextColor(R.id.delay, fg); setInt(R.id.delay, "setBackgroundResource", if (r.high) R.drawable.outline_light else R.drawable.outline_dark)
                 setContentDescription(R.id.tick, "Mark done: ${r.name}")
@@ -76,7 +81,7 @@ class BoardService : RemoteViewsService() {
                 setImageViewResource(R.id.tick, if (done) R.drawable.ring_done else R.drawable.ring)
                 setOnClickFillInIntent(R.id.row, act("todo", r.id))
             }
-            else -> RemoteViews(ctx.packageName, R.layout.board_head)
+            else -> RemoteViews(ctx.packageName, R.layout.board_head).apply { setOnClickFillInIntent(R.id.row, act("addtodo", 0)) }
         }
     }
 }

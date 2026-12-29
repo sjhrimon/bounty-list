@@ -32,41 +32,91 @@ fun need(c: Course, goal: Double): Pair<String, String> {
     }
 }
 
-@Composable fun MarksTab() {
+@Composable fun AcademicTab() {
     val d = Store.data; val cs = d.semesterCourses; val sgpa = d.sgpa()
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().background(Ink).padding(20.dp, 16.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
-            Column { Title("Marks", 27, Slip); T(d.semesters.firstOrNull { it.id == d.activeSemester }?.name ?: "No semester yet", 15, 700, Slip) }
-            Column(horizontalAlignment = Alignment.End) { T("Expected SGPA, goal ${String.format(java.util.Locale.US, "%.2f", d.goal)}", 13, 700, Slip); Title(sgpa?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "-", 32, Slip) }
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 14.dp), Arrangement.spacedBy(10.dp)) {
+    Section(Sec.Academic, 11.dp) {
+        Heading("Academic", d.semesters.firstOrNull { it.id == d.activeSemester }?.name ?: "Start here") { if (cs.isNotEmpty()) Btn("Routine", Indigo, White, h = 58.dp, border = Slip) { Nav.go(Scr.Routine) } }
+        if (d.activeSemester == null) {
+            var name by remember { mutableStateOf("") }
+            Card(bg = Paper) {
+                T("Which semester is this?", 18, 900); Spacer(Modifier.height(10.dp))
+                Field("Semester name", name, "Fall 2026") { name = it }; Spacer(Modifier.height(12.dp))
+                Btn("Next: add courses", Indigo, White, Modifier.fillMaxWidth(), on = name.isNotBlank()) { startSemester(name); Nav.go(Scr.SemesterSetup) }
+            }
+        } else if (cs.isEmpty()) Card(bg = Paper) {
+            T("Now add your courses", 18, 900); T("Code, name and credits. After that you'll see your marks here. The routine is optional.", 15, 500); Spacer(Modifier.height(12.dp))
+            Btn("Add courses", Indigo, White, Modifier.fillMaxWidth()) { Nav.go(Scr.SemesterSetup) }
+        } else {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Ink).padding(18.dp, 9.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                T("Expected SGPA\nGoal ${two(d.goal)}", 15, 700, White); Title(sgpa?.let { two(it) } ?: "-", 35, Color(0xFFE9C46A))
+            }
             d.tasks.filter { it.markPending }.forEach { t ->
                 Card(bg = Red) {
-                    T("${t.name} is done. Is the mark out?", 16, 900, Slip)
+                    T("${t.name} is done. Is the mark out?", 16, 900, White)
                     Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
                         Btn("Add mark", Slip, Ink, Modifier.weight(1f), 46.dp, 15) { val id = t.courseId!!; Store.markAsked(t.id); if (Store.data.course(id) != null) Nav.go(Scr.CourseMarks(id)) }
-                        Btn("Not needed", Red, Slip, Modifier.weight(1f), 46.dp, 15, Slip) { Store.markAsked(t.id) }
+                        Btn("Not needed", Red, White, Modifier.weight(1f), 46.dp, 15, Slip) { Store.markAsked(t.id) }
                     }
                 }
             }
-            if (cs.isEmpty()) Card(click = { Nav.go(Scr.SemesterSetup) }) { T("Add your courses", 18, 900); T("Course code, name, credits and class times, once per semester.", 15, 500) }
-            cs.forEach { c ->
-                val (what, n) = need(c, d.goal); val bad = n.contains("out of reach") || what.startsWith("Hard")
-                Card(click = { Nav.go(Scr.CourseMarks(c.id)) }) {
-                    T(c.name, 17, 900); T("${c.code}, ${num(c.credits)} credits, missed ${c.missed.size}", 14, 700, Grey)
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(what, 15, 700, if (bad) RedText else Ink, Modifier.weight(1f)); T(n, 17, 900, if (bad) RedText else Ink) }
-                    if (!c.lab && c.started && c.missingParts.isNotEmpty() && c.parts["Final"]?.guess != false) T("Counts 0 for: ${c.missingParts.joinToString(", ")}", 13, 500, Grey)
+            cs.forEach { c -> key(c.id) {
+                val (what, n) = need(c, d.goal); val bad = n.contains("out of reach") || what.startsWith("Hard"); val long = n.length > 8
+                Row(Modifier.fillMaxWidth().scrollPaper().clickable { Nav.go(Scr.CourseMarks(c.id)) }.padding(25.dp, 14.dp, 23.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                    Pagoda(c.floors)
+                    Column(Modifier.weight(1f)) {
+                        T("${c.code}, ${num(c.credits)} credits, missed ${c.missed.size}", 13, 700, Color(0xFF4C5468)); T(c.name, 17, 900)
+                        if (long) { T(what, 13, 700, RedText, Modifier.padding(top = 4.dp)); T(n, 15, 900, RedText) }
+                        else Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(what, 13, 700, if (bad) RedText else Color(0xFF4C5468), Modifier.weight(1f).padding(end = 6.dp)); Title(n, 19, if (bad) RedText else Indigo) }
+                        if (!c.lab && c.started && c.missingParts.isNotEmpty() && c.parts["Final"]?.guess != false) T("Counts 0 for: ${c.missingParts.joinToString(", ")}", 12, 500, Grey)
+                    }
                 }
-            }
-            if (sgpa != null) {
+            } }
+            if (sgpa != null) Card(bg = Ink) {
                 val n = cs.count { it.started }
-                T((if (n < cs.size) "SGPA counts $n of ${cs.size} courses. " else "") + "Where the final has no mark or guess, it assumes the final goes like your marks so far.", 14, 500, Grey)
-                if (sgpa + 1e-9 < d.goal) {
-                    val worst = cs.filter { it.started && Marks.gradePoint(it.expectedTotal()) < d.goal }.minByOrNull { Marks.gradePoint(it.expectedTotal()) }
-                    if (worst != null) T("${worst.code} is pulling your SGPA down the most.", 15, 700, RedText)
+                T((if (n < cs.size) "SGPA counts $n of ${cs.size} courses. " else "") + "Where the final has no mark or guess, it assumes the final goes like your marks so far.", 13, 500, White)
+                val worst = cs.filter { it.started && Marks.gradePoint(it.expectedTotal()) < d.goal }.minByOrNull { Marks.gradePoint(it.expectedTotal()) }
+                if (sgpa + 1e-9 < d.goal && worst != null) T("${worst.code} is pulling your SGPA down the most.", 14, 900, Color(0xFFE9C46A), Modifier.padding(top = 5.dp))
+            }
+            Btn("Semester and courses", Ink, White, Modifier.fillMaxWidth(), 50.dp, 16, Slip) { Nav.go(Scr.SemesterSetup) }
+        }
+    }
+}
+private fun two(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+private fun startSemester(name: String) = Store.update { x -> x.copy(nextId = x.nextId + 1, semesters = x.semesters + Semester(x.nextId, name.trim()), activeSemester = x.nextId) }
+
+/** One paper door for each day of the week. */
+@Composable fun RoutineScreen() {
+    val ctx = LocalContext.current; val cs = Store.data.semesterCourses; val today = java.time.LocalDate.now().dayOfWeek.value
+    var add by remember { mutableStateOf(false) }; var del by remember { mutableStateOf<Pair<Course, Slot>?>(null) }
+    Backdrop(Sec.Academic) { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(16.dp, 14.dp), Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 5.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
+            Plate("Routine", "Optional, once per semester", modifier = Modifier.weight(1f, false)); Spacer(Modifier.width(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) { RoundAdd("Add a class") { add = true }; IconBtn("Close", false, Ink) { Nav.back() } }
+        }
+        listOf(6, 7, 1, 2, 3, 4, 5).chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(9.dp)) {
+                pair.forEach { day ->
+                    Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 130.dp).shoji(day == today).padding(13.dp), Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.background(if (day == today) Red else Indigo).padding(10.dp, 2.dp)) { T(DAYS[day - 1] + (if (day == today) ", today" else ""), 15, 900, White) }
+                        val l = cs.flatMap { c -> c.slots.filter { it.day == day }.map { c to it } }.sortedBy { it.second.start }
+                        if (l.isEmpty()) Box(Modifier.fillMaxWidth().background(Color(0xFFFFFDF6)).padding(8.dp, 5.dp)) { T("No class", 14, 700, Color(0xFF4C5468)) }
+                        l.forEach { (c, s) -> Column(Modifier.fillMaxWidth().background(Color(0xFFFFFDF6)).clickable { del = c to s }.padding(8.dp, 5.dp)) { T(c.code + (if (c.lab) " Lab" else ""), 14, 900); T("${minText(s.start)} to ${minText(s.end)}", 12, 700, Color(0xFF4C5468)) } }
+                    }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+        Card(bg = Ink) { T("Tap a class to remove it. On class days, the app asks in the evening if you missed any.", 14, 500, White) }
+    } }
+    del?.let { (c, s) -> Ask("Remove this class?", "${c.code}, ${DAYS[s.day - 1]} ${minText(s.start)}", "Remove", close = { del = null }) { del = null; Store.course(c.id) { it.copy(slots = it.slots - s) } } }
+    if (add) {
+        var course by remember { mutableStateOf(cs.firstOrNull()?.id) }; var days by remember { mutableStateOf(setOf<Int>()) }; var start by remember { mutableIntStateOf(8 * 60 + 30) }; var end by remember { mutableIntStateOf(10 * 60) }
+        Ask("Add a class", "", "Add", close = { add = false }, extra = {
+            Chips(cs.map { it.code }, { n -> cs.any { it.id == course && it.code == n } }) { n -> course = cs.first { it.code == n }.id }
+            T("Days", 15, 900); Chips(listOf("Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"), { DAYS.indexOf(it) + 1 in days }, Red) { val v = DAYS.indexOf(it) + 1; days = if (v in days) days - v else days + v }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pick("Starts", minText(start), Modifier.weight(1f)) { pickTime(ctx, start) { val len = end - start; start = it; end = minOf(it + maxOf(len, 30), 1439) } }; Pick("Ends", minText(end), Modifier.weight(1f)) { pickTime(ctx, end) { end = it } } }
+            if (end <= start) T("The class must end after it starts.", 14, 700, RedText) else if (days.isEmpty()) T("Pick at least one day.", 14, 700, Grey)
+        }) { val id = course; if (id != null && days.isNotEmpty() && end > start) { Store.course(id) { c -> c.copy(slots = (c.slots + days.map { Slot(it, start, end) }).distinct()) }; add = false } }
     }
 }
 
@@ -120,15 +170,15 @@ fun need(c: Course, goal: Double): Pair<String, String> {
         if (d.semesters.isNotEmpty()) { T("Current semester", 15, 900); Chips(d.semesters.map { it.name }, { n -> d.semesters.any { it.id == d.activeSemester && it.name == n } }, Red) { n -> Store.update { x -> x.copy(activeSemester = x.semesters.first { it.name == n }.id) } } }
         if (adding) {
             Field("New semester name", name, "Fall 2026") { name = it }
-            Btn("Start this semester", modifier = Modifier.fillMaxWidth(), on = name.isNotBlank() && d.semesters.none { it.name == name.trim() }) { Store.update { x -> x.copy(nextId = x.nextId + 1, semesters = x.semesters + Semester(x.nextId, name.trim()), activeSemester = x.nextId) }; adding = false; name = "" }
+            Btn("Start this semester", modifier = Modifier.fillMaxWidth(), on = name.isNotBlank() && d.semesters.none { it.name == name.trim() }) { startSemester(name); adding = false; name = "" }
         } else Btn("Start a new semester", Color.Transparent, Ink, Modifier.fillMaxWidth(), 48.dp, 16, Ink) { adding = true }
         if (d.activeSemester != null) {
             T("Courses", 18, 900)
             d.semesterCourses.forEach { c -> Card(click = { Nav.go(Scr.CourseEdit(c.id)) }) {
                 T("${c.code}, ${c.name}", 16, 900); T("${num(c.credits)} credits" + (if (c.lab) ", lab" else ""), 14, 700, Grey)
-                T(if (c.slots.isEmpty()) "No class times yet" else c.slots.sortedBy { it.day }.joinToString("\n") { "${DAYS[it.day - 1]} ${minText(it.start)} to ${minText(it.end)}" }, 14, 500)
             } }
-            Btn("Add a course", Red, modifier = Modifier.fillMaxWidth()) { Nav.go(Scr.CourseEdit(null)) }
+            Btn("Add a course", Indigo, modifier = Modifier.fillMaxWidth()) { Nav.go(Scr.CourseEdit(null)) }
+            if (d.semesterCourses.isNotEmpty()) Btn("See my marks", modifier = Modifier.fillMaxWidth()) { Nav.stack.clear(); Nav.tab = 2 }
             T("SGPA goal", 15, 900)
             Chips(listOf("2.50", "2.75", "3.00", "3.25", "3.50", "3.75", "4.00"), { it.toDouble() == d.goal }) { g -> Store.update { it.copy(goal = g.toDouble()) } }
         }
@@ -136,30 +186,23 @@ fun need(c: Course, goal: Double): Pair<String, String> {
 }
 
 @Composable fun CourseEditScreen(id: Int?) {
-    val ctx = LocalContext.current; val old = Store.data.course(id)
+    val old = Store.data.course(id)
     var code by remember { mutableStateOf(old?.code ?: "") }; var name by remember { mutableStateOf(old?.name ?: "") }
     var lab by remember { mutableStateOf(old?.lab ?: false) }; var credits by remember { mutableStateOf(old?.let { num(it.credits) } ?: "3") }
-    var slots by remember { mutableStateOf(old?.slots ?: emptyList()) }
-    var day by remember { mutableIntStateOf(7) }; var start by remember { mutableIntStateOf(8 * 60 + 30) }; var end by remember { mutableIntStateOf(10 * 60) }; var ask by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf(false) }
     val cr = credits.toDoubleOrNull()
     Page(if (old == null) "Add a course" else "Edit course", { Nav.back() }, {
         Btn("Save course", modifier = Modifier.fillMaxWidth(), on = code.isNotBlank() && name.isNotBlank() && cr != null && cr > 0 && cr <= 20) {
             Store.update { x ->
-                if (old != null) x.copy(courses = x.courses.map { if (it.id == id) it.copy(code = code.trim(), name = name.trim(), lab = lab, credits = cr!!, slots = slots) else it })
-                else x.copy(nextId = x.nextId + 1, courses = x.courses + Course(x.nextId, x.activeSemester!!, code.trim(), name.trim(), cr!!, lab, slots))
+                if (old != null) x.copy(courses = x.courses.map { if (it.id == id) it.copy(code = code.trim(), name = name.trim(), lab = lab, credits = cr!!) else it })
+                else x.copy(nextId = x.nextId + 1, courses = x.courses + Course(x.nextId, x.activeSemester!!, code.trim(), name.trim(), cr!!, lab))
             }
             Nav.back()
         }
     }) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("Theory", !lab, Red, Modifier.weight(1f)) { lab = false; credits = "3" }; Chip("Lab", lab, Red, Modifier.weight(1f)) { lab = true; credits = "1.5" } }
         Field("Course code", code, "CSE323") { code = it }; Field("Course name", name, "Operating Systems") { name = it }; Field("Credits", credits, "3", number = true) { credits = it }
-        T("Weekly classes", 18, 900)
-        slots.sortedWith(compareBy({ it.day }, { it.start })).forEach { s -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Slip).padding(start = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T("${DAYS[s.day - 1]} ${minText(s.start)} to ${minText(s.end)}", 16, 700); Btn("Delete", Slip, RedText, h = 46.dp, size = 14) { slots = slots - s } } }
-        Chips(listOf("Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"), { it == DAYS[day - 1] }) { day = DAYS.indexOf(it) + 1 }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Pick("Starts", minText(start), Modifier.weight(1f)) { pickTime(ctx, start) { start = it; if (end <= it) end = minOf(it + 90, 1439) } }; Pick("Ends", minText(end), Modifier.weight(1f)) { pickTime(ctx, end) { end = it } } }
-        if (end <= start) T("The class must end after it starts.", 14, 700, RedText)
-        Btn("Add this class time", Color.Transparent, Ink, Modifier.fillMaxWidth(), 48.dp, 16, Ink, on = end > start) { val s = Slot(day, start, end); if (s !in slots) slots = slots + s }
         if (old != null) Btn("Delete this course", Color.Transparent, RedText, Modifier.fillMaxWidth(), 48.dp, 16) { ask = true }
     }
-    if (ask && old != null) Ask("Delete ${old.code}?", "Its marks and missed classes are deleted too. This can't be undone.", "Delete", close = { ask = false }) { Store.update { x -> x.copy(courses = x.courses.filter { it.id != id }) }; Nav.back() }
+    if (ask && old != null) Ask("Delete ${old.code}?", "Its marks, class times and missed classes are deleted too. This can't be undone.", "Delete", close = { ask = false }) { Store.update { x -> x.copy(courses = x.courses.filter { it.id != id }) }; Nav.back() }
 }

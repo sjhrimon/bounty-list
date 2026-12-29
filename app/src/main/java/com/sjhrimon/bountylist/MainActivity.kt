@@ -2,15 +2,17 @@ package com.sjhrimon.bountylist
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,13 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 sealed interface Scr {
-    data class Edit(val id: Int?, val name: String = "", val kind: String = "Personal", val todo: Boolean = false) : Scr
+    data class Edit(val id: Int?, val name: String = "", val kind: String = "Personal", val date: java.time.LocalDate? = null) : Scr
+    data object Calendar : Scr
+    data object Routine : Scr
+    data object Background : Scr
     data class TaskView(val id: Int) : Scr
     data class DelayTask(val id: Int) : Scr
     data object Evening : Scr
@@ -43,11 +46,17 @@ sealed interface Scr {
 
 object Nav {
     var tab by mutableIntStateOf(0)
+    /** Changes each time the app is opened, so dates are never stale. */
+    var opened by mutableIntStateOf(0)
+    var addTodo by mutableStateOf(false)
     val stack = mutableStateListOf<Scr>()
     fun go(s: Scr) { stack.add(s) }
     fun back() { stack.removeLastOrNullSafe() }
     private fun MutableList<Scr>.removeLastOrNullSafe() { if (isNotEmpty()) removeAt(size - 1) }
 }
+
+/** Asks for the fingerprint or PIN, then runs the action. */
+object Auth { var ask: ((() -> Unit) -> Unit)? = null }
 
 class MainActivity : ComponentActivity() {
     private var unlocked by mutableStateOf(false)
@@ -55,60 +64,82 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Store.init(this); Reminders.channels(this); Reminders.schedule(this)
+        OwnArt.load(this); Auth.ask = { ok -> unlock(ok) }
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         if (b == null) route(intent)
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        // Only ask when it is not allowed yet: Android hides floating windows such as chat heads on its permission screen.
+        if (Build.VERSION.SDK_INT >= 33 && b == null && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent {
             BackHandler(Nav.stack.isNotEmpty() || Nav.tab != 0) { if (Nav.stack.isNotEmpty()) Nav.back() else Nav.tab = 0 }
-            Box(Modifier.fillMaxSize().background(Paper).imePadding()) {
-                val top = Nav.stack.lastOrNull()
-                val secret = top is Scr.CourseMarks || top is Scr.PersonView || top is Scr.MoneyAdd || top is Scr.Backup || (top == null && Nav.tab in 1..2)
-                if (secret && Store.data.lock && !unlocked) Locked() else if (top == null) Tabs() else key(top) { Show(top) }
+            Box(Modifier.fillMaxSize().background(Ink).imePadding()) {
+                val top = Nav.stack.lastOrNull(); val sec = section(top)
+                val secret = top is Scr.CourseMarks || top is Scr.PersonView || top is Scr.MoneyAdd || top is Scr.Backup || (top == null && Nav.tab in 2..3)
+                CompositionLocalProvider(LocalSec provides sec) {
+                    if (secret && Store.data.lock && !unlocked) Locked(sec) else if (top == null) Tabs(sec) else key(top, Nav.opened) { Show(top) }
+                }
             }
         }
     }
+    override fun onStart() { super.onStart(); if (day != java.time.LocalDate.now()) { day = java.time.LocalDate.now(); Nav.opened++ } }
+    private var day = java.time.LocalDate.now()
+    override fun onDestroy() { if (isFinishing) Auth.ask = null; super.onDestroy() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); route(i) }
     override fun onStop() { super.onStop(); unlocked = false }
 
     private fun route(i: Intent) {
         val id = i.getIntExtra("id", 0)
         val to = when (i.getStringExtra("open")) {
-            "add" -> Scr.Edit(null); "task" -> Scr.TaskView(id); "delay" -> Scr.DelayTask(id); "evening" -> Scr.Evening
-            "home" -> null
+            "add" -> Scr.Calendar; "task" -> Scr.TaskView(id); "delay" -> Scr.DelayTask(id); "evening" -> Scr.Evening
+            "home", "todo" -> null
             else -> return
         }
-        Nav.stack.clear(); Nav.tab = 0; if (to != null) Nav.go(to)
+        val todo = i.getStringExtra("open") == "todo"
+        Nav.stack.clear(); Nav.tab = if (todo) 1 else 0; Nav.addTodo = todo; if (to != null) Nav.go(to)
         i.removeExtra("open")
     }
 
-    private fun unlock() {
-        if (Build.VERSION.SDK_INT < 30) { unlocked = true; return }
-        BiometricPrompt.Builder(this).setTitle("Open your marks and money")
+    private fun unlock(ok: () -> Unit) {
+        if (Build.VERSION.SDK_INT < 30 || !getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure) { ok(); return }
+        BiometricPrompt.Builder(this).setTitle("Confirm it's you")
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
             .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { unlocked = true }
+                override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { ok() }
             })
     }
 
-    @Composable private fun Locked() {
-        LaunchedEffect(Unit) { unlock() }
+    @Composable private fun Locked(sec: Sec) = Backdrop(sec) {
+        LaunchedEffect(Unit) { unlock { unlocked = true } }
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(28.dp), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                Title("Locked", 28); Btn("Unlock with fingerprint or PIN", modifier = Modifier.fillMaxWidth()) { unlock() }
+                Plate("Locked"); Btn("Unlock with fingerprint or PIN", modifier = Modifier.fillMaxWidth(), border = Slip) { unlock { unlocked = true } }
             }
             if (Nav.stack.isEmpty()) NavBar()
         }
     }
 }
 
-@Composable fun NavBar() = Row(Modifier.fillMaxWidth().background(Ink).padding(8.dp, 12.dp)) {
-    listOf("Bounties", "Marks", "Money", "More").forEachIndexed { i, n ->
-        Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (Nav.tab == i) Red else Color.Transparent).clickable(role = Role.Tab) { Nav.tab = i }, Alignment.Center) { T(n, 14, 700, Slip) }
+/** Which theme a page belongs to. */
+private fun section(s: Scr?): Sec = when (s) {
+    null -> Sec.entries[Nav.tab]
+    is Scr.Edit, is Scr.TaskView, is Scr.DelayTask, Scr.Calendar -> Sec.Bounties
+    Scr.Evening, Scr.Routine, Scr.SemesterSetup, is Scr.CourseMarks, is Scr.CourseEdit -> Sec.Academic
+    is Scr.MoneyAdd, is Scr.PersonView -> Sec.Money
+    Scr.Supervisor, Scr.History, Scr.PhoneSetup, Scr.Backup, Scr.Background -> Sec.More
+}
+
+@Composable fun NavBar() = Row(Modifier.fillMaxWidth().background(Ink).navigationBarsPadding().padding(6.dp, 12.dp)) {
+    listOf("Bounties", "To-do", "Academic", "Money", "More").forEachIndexed { i, n ->
+        val on = Nav.tab == i
+        Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(13.dp)).background(if (on) Sec.entries[i].tab else Color.Transparent).clickable(role = Role.Tab) { Nav.tab = i }, Alignment.Center) { T(n, 13, 700, if (on && i == 3) Ink else White, max = 1) }
     }
 }
 
-@Composable private fun Tabs() = Column(Modifier.fillMaxSize()) {
-    Box(Modifier.weight(1f).fillMaxWidth()) { when (Nav.tab) { 0 -> BountiesTab(); 1 -> MarksTab(); 2 -> MoneyTab(); else -> MoreTab() } }
-    NavBar()
+@Composable private fun Tabs(sec: Sec) = Backdrop(sec) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) { key(Nav.tab, Nav.opened) { when (Nav.tab) { 0 -> BountiesTab(); 1 -> TodoTab(); 2 -> AcademicTab(); 3 -> MoneyTab(); else -> MoreTab() } } }
+        NavBar()
+    }
 }
 
 @Composable private fun Show(s: Scr) = when (s) {
@@ -116,6 +147,9 @@ class MainActivity : ComponentActivity() {
     is Scr.TaskView -> TaskScreen(s.id)
     is Scr.DelayTask -> DelayScreen(s.id)
     Scr.Evening -> EveningScreen()
+    Scr.Calendar -> CalendarScreen()
+    Scr.Routine -> RoutineScreen()
+    Scr.Background -> BackgroundScreen()
     is Scr.CourseMarks -> CourseMarksScreen(s.id)
     is Scr.CourseEdit -> CourseEditScreen(s.id)
     is Scr.MoneyAdd -> MoneyAddScreen(s.name)
@@ -126,6 +160,3 @@ class MainActivity : ComponentActivity() {
     Scr.PhoneSetup -> PhoneSetupScreen()
     Scr.Backup -> BackupScreen()
 }
-
-@Composable fun Water(modifier: Modifier) = Image(painterResource(R.drawable.water), null, modifier, contentScale = ContentScale.FillBounds)
-@Composable fun Koi(modifier: Modifier) = Image(painterResource(R.drawable.koi), null, modifier, contentScale = ContentScale.Fit)
