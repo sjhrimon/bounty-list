@@ -1,6 +1,8 @@
 #!/bin/bash
 # Installs the app on the emulator, fills in example data, uses it like a person would, and takes pictures.
 P=com.sjhrimon.bountylist; O=out/shots; mkdir -p $O
+adb(){ timeout ${T:-45} $(which adb) "$@"; }
+( while sleep 60; do bash ci/send.sh test-output; done ) >/dev/null 2>&1 & BG=$!; trap "kill $BG" EXIT
 shot(){ sleep "${2:-2}"; adb exec-out screencap -p > $O/$1.png; }
 find1(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
   python3 - "$1" "$2" <<'PY' > /tmp/xy
@@ -58,7 +60,7 @@ echo "--- alarm on a locked phone"
 start; tap "More" x; tap "Phone setup"; shot 42-setup; tap "Test the alarm"; adb shell input keyevent 26; sleep 20; shot 43-alarm; tap "Done" x; see test-gone
 echo "--- reminder after a phone restart"
 python3 ci/check.py soon; adb push /tmp/soon.json /data/local/tmp/data.json; adb shell am force-stop $P; adb shell run-as $P cp /data/local/tmp/data.json files/data.json
-start; adb shell input keyevent 3; adb reboot; adb wait-for-device
+start; adb shell input keyevent 3; adb reboot; T=180 adb wait-for-device
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
 sleep 95; adb shell cmd statusbar expand-notifications; sleep 3; has "Reminder after restart"; shot 44-after-reboot 1; adb shell cmd statusbar collapse
 echo "--- release build"
