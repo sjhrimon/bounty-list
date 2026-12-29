@@ -64,7 +64,7 @@ fun dueText(due: LocalDateTime, birthday: Boolean = false): String {
     return when {
         days < -1 -> "Late by ${-days} days"
         days == -1 -> "Late by 1 day"
-        days == 0 -> if (due.isBefore(LocalDateTime.now())) "Late, was due $t" else "Today $t"
+        days == 0 -> LocalDateTime.now().let { if (due.isAfter(it)) "Today $t" else if (due.plusMinutes(5).isAfter(it)) "Due now, $t" else "Late, was due $t" }
         days == 1 -> "Tomorrow $t"
         else -> "${dayText(due.toLocalDate())}, $t"
     }

@@ -32,6 +32,14 @@ echo "--- first start: asks for permission once"
 start; shot 01-permission 1; tap "Allow" x; shot 02-first
 adb shell am force-stop $P; start; echo "(above must be MainActivity, not the permission screen)"
 tap "Academic" x; shot 03-academic-start; typ "Semester name" "Fall%s2026"; tap "Next: add courses"; tap "Add a course"; typ "Course code" "CSE323"; typ "Course name" "Operating%sSystems"; tap "Save course"; tap "See my marks"; shot 04-academic-one; see semester
+echo "--- reminder after a phone restart"
+adb shell am force-stop $P; python3 ci/example.py > /tmp/now.json; python3 ci/check.py soon; adb push /tmp/soon.json /data/local/tmp/data.json; adb shell chmod 644 /data/local/tmp/data.json; adb shell run-as $P cp /data/local/tmp/data.json files/data.json
+start; adb shell input keyevent 3; adb reboot; sleep 5; T=180 adb wait-for-device
+for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+echo "phone is back at $(adb shell date)"; sleep 20; adb shell dumpsys alarm | grep -m1 -A3 "walarm.*$P"
+adb shell cmd statusbar expand-notifications
+for i in $(seq 1 16); do find1 "Reminder after restart" && break; sleep 8; done
+echo "looked at $(adb shell date)"; has "Reminder after restart"; shot 05-after-reboot 1; adb shell cmd statusbar collapse
 echo "--- example data, saved in the format of version 1.0"
 adb shell am force-stop $P; python3 ci/example.py > /tmp/data.json; adb push /tmp/data.json /data/local/tmp/data.json; adb shell chmod 644 /data/local/tmp/data.json
 adb shell run-as $P cp /data/local/tmp/data.json files/data.json; start; shot 10-bounties
@@ -58,11 +66,6 @@ adb shell am force-stop $P; start; tap "More" x; tap "Board" x; sleep 5; tap "Ad
 tap "Mark done: Prepare"; shot 41-board-done 4; see board-done
 echo "--- alarm on a locked phone"
 start; tap "More" x; tap "Phone setup"; shot 42-setup; tap "Test the alarm"; adb shell input keyevent 26; sleep 20; shot 43-alarm; tap "Done" x; see test-gone
-echo "--- reminder after a phone restart"
-python3 ci/check.py soon; adb push /tmp/soon.json /data/local/tmp/data.json; adb shell am force-stop $P; adb shell run-as $P cp /data/local/tmp/data.json files/data.json
-start; adb shell input keyevent 3; adb reboot; T=180 adb wait-for-device
-for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
-sleep 95; adb shell cmd statusbar expand-notifications; sleep 3; has "Reminder after restart"; shot 44-after-reboot 1; adb shell cmd statusbar collapse
 echo "--- release build"
 adb uninstall $P; adb install /tmp/release-test.apk; adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 start; shot 50-release 3; for t in To-do Academic Money More; do tap "$t" x; done; tap "Phone setup"; tap "Test the alarm"; adb shell input keyevent 26; sleep 20; shot 51-release-alarm

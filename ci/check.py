@@ -21,5 +21,5 @@ if step == 'board-done': ok(t['Prepare AI presentation']['state'] == 'DONE')
 if step == 'test-gone': ok('Test alarm' not in t, 'the test leaves nothing behind')
 if step == 'soon':
     at = (D.datetime.now() + D.timedelta(seconds=130)).replace(microsecond=0)
-    d['tasks'] = [dict(t['Lab report'], name='Reminder after restart', due=at.isoformat(), first=at.isoformat(), origin=at.isoformat(), reminders=[0], since=(at - D.timedelta(minutes=10)).isoformat())]
-    json.dump(d, open('/tmp/soon.json', 'w'))
+    d['tasks'] = [dict(t['Project report'], name='Reminder after restart', due=at.isoformat(), first=at.isoformat(), origin=at.isoformat(), reminders=[0], since=(at - D.timedelta(minutes=10)).isoformat())]
+    print('due at', at); json.dump(d, open('/tmp/soon.json', 'w'))
