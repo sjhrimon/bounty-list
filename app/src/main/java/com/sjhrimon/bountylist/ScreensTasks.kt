@@ -79,7 +79,7 @@ fun defaultReminders(kind: String): Set<Int> = when (kind) {
     val n = d.board(today).size; val done = d.doneToday(today)
     Section(Sec.Bounties, 7.dp) {
         Heading("Bounties", "${dayText(today)}, " + (if (n == 0) "nothing today" else "$n today")) { RoundAdd("Add a bounty") { Nav.go(Scr.Calendar) } }
-        if (!Reminders.allowed(ctx)) Card(bg = Ink, click = { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }) { T("Notifications are off", 17, 900, White); T("You won't get any reminders. Tap to turn them on.", 14, 500, White) }
+        if (!Nav.notify) Card(bg = Ink, click = { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }) { T("Notifications are off", 17, 900, White); T("You won't get any reminders. Tap to turn them on.", 14, 500, White) }
         if (!d.setupSeen) Card(bg = Ink, click = { Nav.go(Scr.PhoneSetup) }) { T("Set up your phone first", 17, 900, White); T("Two minutes, so POCO doesn't block your reminders.", 14, 500, White) }
         if (open.isEmpty() && done.isEmpty()) Card { T("No tasks yet", 18, 900); T("Tap + to pick a day and add your first task.", 15, 500) }
         @Composable fun group(name: String, date: String, l: List<Task>) { if (l.isNotEmpty()) { Head(name, date); l.forEach { key(it.id) { TaskBoard(it) } } } }

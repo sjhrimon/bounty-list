@@ -48,6 +48,7 @@ object Nav {
     var tab by mutableIntStateOf(0)
     /** Changes each time the app is opened, so dates are never stale. */
     var opened by mutableIntStateOf(0)
+    var notify by mutableStateOf(true)
     var addTodo by mutableStateOf(false)
     val stack = mutableStateListOf<Scr>()
     fun go(s: Scr) { stack.add(s) }
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onStart() { super.onStart(); if (day != java.time.LocalDate.now()) { day = java.time.LocalDate.now(); Nav.opened++ } }
+    override fun onResume() { super.onResume(); Nav.notify = Reminders.allowed(this) }
     private var day = java.time.LocalDate.now()
     override fun onDestroy() { if (isFinishing) Auth.ask = null; super.onDestroy() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); route(i) }

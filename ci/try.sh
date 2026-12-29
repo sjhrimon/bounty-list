@@ -29,7 +29,7 @@ start(){ adb shell am start -W -n $P/.MainActivity | grep Activity; sleep 2; }
 adb shell settings put global hide_error_dialogs 1; adb logcat -c
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 echo "--- first start: asks for permission once"
-start; shot 01-permission 1; tap "Allow"; shot 02-first
+start; shot 01-permission 1; tap "Allow" x; shot 02-first
 adb shell am force-stop $P; start; echo "(above must be MainActivity, not the permission screen)"
 tap "Academic" x; shot 03-academic-start; typ "Semester name" "Fall%s2026"; tap "Next: add courses"; tap "Add a course"; typ "Course code" "CSE323"; typ "Course name" "Operating%sSystems"; tap "Save course"; tap "See my marks"; shot 04-academic-one; see semester
 echo "--- example data, saved in the format of version 1.0"
