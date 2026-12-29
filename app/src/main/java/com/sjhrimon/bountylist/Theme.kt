@@ -121,10 +121,15 @@ fun Modifier.washi(accent: Color) = drawBehind {
 @Composable fun RoundBtn(label: String, size: Dp, click: () -> Unit, draw: DrawScope.() -> Unit) =
     Box(Modifier.size(size).clip(CircleShape).background(LocalSec.current.accent).border(3.dp, Washi, CircleShape).clickable(role = Role.Button, onClick = click).semantics { contentDescription = label }, Alignment.Center) { Canvas(Modifier.size(size * .36f), draw) }
 @Composable fun CloseBtn(click: () -> Unit) = RoundBtn("Close", 48.dp, click) { val w = 3.2f * density; val s = this.size.width; drawLine(Slip, Offset(0f, 0f), Offset(s, s), w, StrokeCap.Round); drawLine(Slip, Offset(s, 0f), Offset(0f, s), w, StrokeCap.Round) }
-@Composable fun RefreshBtn(click: () -> Unit) = RoundBtn("Refresh", 48.dp, click) {
-    val w = 3 * density; val s = this.size.width; drawArc(Slip, -40f, 290f, false, style = Stroke(w, cap = StrokeCap.Round))
-    val x = s * .5f + s * .5f * cos(Math.toRadians(-40.0)).toFloat(); val y = s * .5f + s * .5f * sin(Math.toRadians(-40.0)).toFloat()
-    drawPath(Path().apply { moveTo(x + 4.5f * density, y - 6 * density); lineTo(x + 3 * density, y + 4 * density); lineTo(x - 6 * density, y + density); close() }, Slip)
+@Composable fun RefreshBtn(click: () -> Unit) = RoundBtn("Refresh", 52.dp, click) {
+    // Two arrows chasing each other in a circle.
+    val w = 2.8f * density; val r = this.size.width / 2; val c = center
+    listOf(0f, 180f).forEach { turn ->
+        drawArc(Slip, turn + 20f, 118f, false, style = Stroke(w, cap = StrokeCap.Round))
+        val end = Math.toRadians((turn + 142f).toDouble()); val x = c.x + r * cos(end).toFloat(); val y = c.y + r * sin(end).toFloat()
+        val dx = -sin(end).toFloat(); val dy = cos(end).toFloat(); val k = 5.5f * density
+        drawPath(Path().apply { moveTo(x + dx * k * 1.1f, y + dy * k * 1.1f); lineTo(x + dy * k, y - dx * k); lineTo(x - dy * k, y + dx * k); close() }, Slip)
+    }
 }
 
 /** Section heading that scrolls with the page; the koi shows above it. */

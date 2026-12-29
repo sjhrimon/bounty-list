@@ -104,7 +104,7 @@ private fun balance(b: Long) = when { b > 0 -> "owes me ${Rules.taka(b)}"; b < 0
                 else Auth.ask?.invoke { Store.update { it.copy(lock = !it.lock) } }
             },
         )
-        val cloth = listOf(Indigo, RedText, Color(0xFF3E5938), Ink, Color(0xFF6E5118))
+        val cloth = listOf(Indigo, RedText, Color(0xFF3E5938), Color(0xFF5C3A56), Color(0xFF6E5118))
         items.withIndex().chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(14.dp)) {
                 pair.forEach { (i, x) -> Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 122.dp).noren(cloth[i % 5]).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = x.third).padding(12.dp, 26.dp, 12.dp, 36.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
